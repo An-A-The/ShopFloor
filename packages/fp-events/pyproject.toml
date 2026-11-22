@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fp-events"
+version = "0.1.0"
+description = "Shared Pydantic v2 event schemas for FactoryPulse services"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.8.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["fp_events*"]

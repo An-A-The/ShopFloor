@@ -1,0 +1,28 @@
+# Development overrides — hot-reload via volume mounts.
+# Applied automatically by docker compose (no -f flag needed).
+# Changes to Python source files are picked up without rebuilding images.
+services:
+  production-service:
+    volumes:
+      - ./services/production-machine-service:/app
+      - ./packages/fp-events:/tmp/fp-events
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--reload"]
+
+  quality-service:
+    volumes:
+      - ./services/quality-inspection-service:/app
+      - ./packages/fp-events:/tmp/fp-events
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8002", "--reload"]
+
+  intelligence-service:
+    volumes:
+      - ./services/operations-intelligence-service:/app
+      - ./packages/fp-events:/tmp/fp-events
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8003", "--reload"]
+
+  incident-service:
+    volumes:
+      - ./services/incident-corrective-action-service:/app
+      - ./packages/fp-events:/tmp/fp-events
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8004", "--reload"]
+

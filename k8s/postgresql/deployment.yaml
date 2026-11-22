@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: factorypulse
+  labels:
+    app: postgres
+    component: database
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: postgres
+        component: database
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - name: postgres
+              containerPort: 5432
+              protocol: TCP
+          env:
+            - name: POSTGRES_USER
+              value: "postgres"
+            - name: POSTGRES_DB
+              value: "postgres"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: factorypulse-secrets
+                  key: POSTGRES_ADMIN_PASSWORD
+            - name: PRODUCTION_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: factorypulse-secrets
+                  key: PRODUCTION_DB_PASSWORD
+            - name: QUALITY_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: factorypulse-secrets
+                  key: QUALITY_DB_PASSWORD
+            - name: INTELLIGENCE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: factorypulse-secrets
+                  key: INTELLIGENCE_DB_PASSWORD
+            - name: INCIDENT_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: factorypulse-secrets
+                  key: INCIDENT_DB_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - postgres
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - -U
+                - postgres
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+            - name: init-script
+              mountPath: /docker-entrypoint-initdb.d/init-databases.sh
+              subPath: init-databases.sh
+      volumes:
+        - name: postgres-data
+          persistentVolumeClaim:
+            claimName: postgres-pvc
+        - name: init-script
+          configMap:
+            name: postgres-init-config
+            defaultMode: 0755

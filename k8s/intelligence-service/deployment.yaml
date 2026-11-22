@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: intelligence-service
+  namespace: factorypulse
+  labels:
+    app: intelligence-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: intelligence-service
+  template:
+    metadata:
+      labels:
+        app: intelligence-service
+    spec:
+      containers:
+        - name: intelligence-service
+          image: shopfloor-intelligence-service:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8003
+          env:
+            - name: PORT
+              value: "8003"
+            - name: INTELLIGENCE_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: factorypulse-secrets
+                  key: INTELLIGENCE_DB_PASSWORD
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: factorypulse-secrets
+                  key: RABBITMQ_PASSWORD
+            - name: DATABASE_URL
+              value: "postgresql+asyncpg://intelligence_user:$(INTELLIGENCE_DB_PASSWORD)@postgres:5432/intelligence_db"
+            - name: RABBITMQ_URL
+              value: "amqp://fp_rabbit:$(RABBITMQ_PASSWORD)@rabbitmq:5672/"
+            - name: PRODUCTION_SERVICE_URL
+              value: "http://production-service:8001"
+            - name: LOG_LEVEL
+              value: "INFO"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8003
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8003
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 3

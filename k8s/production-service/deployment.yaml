@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: production-service
+  namespace: factorypulse
+  labels:
+    app: production-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: production-service
+  template:
+    metadata:
+      labels:
+        app: production-service
+    spec:
+      containers:
+        - name: production-service
+          image: shopfloor-production-service:latest
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 8001
+          env:
+            - name: PORT
+              value: "8001"
+            - name: PRODUCTION_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: factorypulse-secrets
+                  key: PRODUCTION_DB_PASSWORD
+            - name: RABBITMQ_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: factorypulse-secrets
+                  key: RABBITMQ_PASSWORD
+            - name: DATABASE_URL
+              value: "postgresql+asyncpg://production_user:$(PRODUCTION_DB_PASSWORD)@postgres:5432/production_db"
+            - name: RABBITMQ_URL
+              value: "amqp://fp_rabbit:$(RABBITMQ_PASSWORD)@rabbitmq:5672/"
+            - name: LOG_LEVEL
+              value: "INFO"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8001
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8001
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 3

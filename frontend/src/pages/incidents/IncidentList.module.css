@@ -1,0 +1,19 @@
+.kpiRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.filterRow {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.activeFilter {
+  background: var(--fp-blue-600) !important;
+  color: white !important;
+  border-color: var(--fp-blue-600) !important;
+}

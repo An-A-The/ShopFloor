@@ -1,0 +1,21 @@
+.topbar {
+  height: var(--fp-topbar-height);
+  background: var(--fp-surface);
+  border-bottom: 1px solid var(--fp-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  flex-shrink: 0;
+}
+
+.title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fp-text-primary);
+}
+
+.time {
+  font-size: 12px;
+  color: var(--fp-text-muted);
+}

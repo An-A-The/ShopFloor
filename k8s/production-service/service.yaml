@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: production-service
+  namespace: factorypulse
+  labels:
+    app: production-service
+spec:
+  type: ClusterIP
+  selector:
+    app: production-service
+  ports:
+    - name: http
+      port: 8001
+      targetPort: 8001
+      protocol: TCP

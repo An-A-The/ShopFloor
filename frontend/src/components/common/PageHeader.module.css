@@ -1,0 +1,50 @@
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.left { display: flex; flex-direction: column; gap: 4px; }
+
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--fp-text-muted);
+}
+
+.crumbItem { display: flex; align-items: center; gap: 4px; }
+
+.sep { color: var(--fp-border); }
+
+.crumbLink {
+  color: var(--fp-blue-600);
+  text-decoration: none;
+}
+.crumbLink:hover { text-decoration: underline; }
+
+.crumbCurrent { color: var(--fp-text-muted); }
+
+.title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--fp-text-primary);
+  margin: 0;
+}
+
+.subtitle {
+  font-size: 13px;
+  color: var(--fp-text-secondary);
+  margin: 2px 0 0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}

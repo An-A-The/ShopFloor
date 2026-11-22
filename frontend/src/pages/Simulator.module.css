@@ -1,0 +1,75 @@
+.kpiRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .grid { grid-template-columns: 1fr; }
+}
+
+.sectionTitle {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--fp-text-secondary);
+  margin: 0 0 12px;
+}
+
+.activeState {
+  background: var(--fp-blue-600) !important;
+  color: white !important;
+  border-color: var(--fp-blue-600) !important;
+}
+
+.logEntry {
+  border-radius: var(--fp-radius);
+  overflow: hidden;
+  border: 1px solid var(--fp-border);
+}
+
+.logOk { border-left: 3px solid var(--fp-green); }
+.logErr { border-left: 3px solid var(--fp-red); }
+
+.logHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--fp-bg);
+  border-bottom: 1px solid var(--fp-border);
+}
+
+.logType {
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fp-text-primary);
+  flex: 1;
+}
+
+.logTs { font-size: 11px; color: var(--fp-text-muted); }
+
+.logStatusOk { color: var(--fp-green); font-weight: 700; }
+.logStatusErr { color: var(--fp-red); font-weight: 700; }
+
+.logPayload {
+  font-size: 11px;
+  font-family: monospace;
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--fp-text-secondary);
+  background: var(--fp-surface);
+  overflow-x: auto;
+  max-height: 120px;
+  overflow-y: auto;
+}
