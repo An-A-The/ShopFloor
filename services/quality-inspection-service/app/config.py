@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+asyncpg://quality_user:quality_pass@localhost:5432/quality_db"
     )
-    rabbitmq_url: str = "amqp://fp_rabbit:fp_rabbit_pass@rabbitmq:5672/"
+    rabbitmq_url: str = "amqp://sf_rabbit:sf_rabbit_pass@rabbitmq:5672/"
     log_level: str = "INFO"
     port: int = 8002
 

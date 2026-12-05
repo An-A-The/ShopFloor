@@ -21,6 +21,9 @@ spec:
           imagePullPolicy: Never
           ports:
             - containerPort: 8001
+              name: http
+            - containerPort: 50051
+              name: grpc
           env:
             - name: PORT
               value: "8001"

@@ -1,8 +1,8 @@
 """RabbitMQ consumer for S3 operations-intelligence-service.
 
 Consumes from:
-  - fp.intelligence.machine  (machine.state.changed, machine.downtime.started/ended)
-  - fp.intelligence.quality  (quality.inspection.completed)
+  - sf.intelligence.machine  (machine.state.changed, machine.downtime.started/ended)
+  - sf.intelligence.quality  (quality.inspection.completed)
 
 Retry policy: on failure, routes message to the appropriate retry queue with
 x-retry-count header; after 3 retries routes to permanent DLQ and acks.
@@ -121,6 +121,6 @@ async def _consumers_inner(session_factory: async_sessionmaker, rabbitmq_url: st
 
         log.info("S3 consumers started")
         await asyncio.gather(
-            _consume_queue(session_factory, channel, "fp.intelligence.machine"),
-            _consume_queue(session_factory, channel, "fp.intelligence.quality"),
+            _consume_queue(session_factory, channel, "sf.intelligence.machine"),
+            _consume_queue(session_factory, channel, "sf.intelligence.quality"),
         )

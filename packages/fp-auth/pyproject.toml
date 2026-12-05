@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fp-auth"
+version = "0.1.0"
+description = "Shared JWT authentication and error handling for FactoryPulse services"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "python-jose[cryptography]>=3.3.0",
+    "passlib[bcrypt]>=1.7.4",
+    "pydantic>=2.8.0",
+]
+
+[project.optional-dependencies]
+redis = ["redis[hiredis]>=5.0"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["fp_auth*"]

@@ -1,9 +1,9 @@
-# FactoryPulse — Architecture Reference
+# Shop Floor — Architecture Reference
 
-**Project:** FactoryPulse  
+**Project:** Shop Floor  
 **Course:** Scalable Services  
-**Stack:** Python 3.12 / FastAPI / SQLAlchemy 2 async / PostgreSQL / RabbitMQ / NGINX / React / Docker Compose / Kubernetes  
-**Milestone:** 3 (complete as of 2026-11-22)
+**Stack:** Python 3.12 / FastAPI / SQLAlchemy 2 async / PostgreSQL / RabbitMQ / Redis / NGINX / React / Docker Compose / Kubernetes  
+**Milestone:** 3 — Phase 3: Horizontal Scaling, Resilience & Observability (2026-11-28)
 
 ---
 
@@ -19,14 +19,20 @@
 8. [Circuit Breaker and Retry Pattern](#8-circuit-breaker-and-retry-pattern)
 9. [Idempotency via processed_events](#9-idempotency-via-processed_events)
 10. [Deployment Architecture](#10-deployment-architecture)
+11. [SSE Multi-Replica Fan-Out via Redis Pub/Sub](#11-sse-multi-replica-fan-out-via-redis-pubsub)
+12. [Structured JSON Logging and Request-ID Propagation](#12-structured-json-logging-and-request-id-propagation)
+13. [Observability: Prometheus and Grafana](#13-observability-prometheus-and-grafana)
+14. [Known Limitations](#14-known-limitations)
 
 ---
 
 ## 1. System Overview
 
-FactoryPulse is a manufacturing operations platform composed of four loosely-coupled microservices. Each service owns its own PostgreSQL database (database-per-service pattern) and communicates asynchronously through RabbitMQ. Services that produce domain events (S1, S2) write events to a local outbox table inside the same database transaction as their state mutation; a background relay then publishes those events to RabbitMQ with at-least-once delivery guarantees. Services that consume events (S3, S4) guard against duplicate delivery using a `processed_events` idempotency table.
+Shop Floor is a manufacturing operations platform composed of six loosely-coupled microservices. Each service owns its own PostgreSQL database (database-per-service pattern) and communicates asynchronously through RabbitMQ. Services that produce domain events (S1, S2) write events to a local outbox table inside the same database transaction as their state mutation; a background relay then publishes those events to RabbitMQ with at-least-once delivery guarantees. Services that consume events (S3, S4, S5) guard against duplicate delivery using a `processed_events` idempotency table or unique constraints.
 
-An NGINX gateway routes all inbound HTTP traffic from the React frontend (or external clients) to the appropriate backend service by URL prefix. No service calls another service's HTTP API in the critical write path; the only synchronous cross-service call is S3 reading production line metadata from S1 at analytics query time.
+An NGINX gateway routes all inbound HTTP traffic from the React frontend (or external clients) to the appropriate backend service by URL prefix. No service calls another service's HTTP API in the critical write path; the only synchronous cross-service call is S3 reading machine configuration from S1 via gRPC at analytics query time. S5 (alert service) makes outbound HTTP calls to user-configured webhook URLs for alert delivery.
+
+Redis is used by all services for: (1) rate limiting (fixed-window counters per user), (2) response caching (60s–300s TTL per endpoint), and (3) Redis Pub/Sub for distributing SSE machine-state events across S1 replicas.
 
 **Design goals:**
 
@@ -35,6 +41,8 @@ An NGINX gateway routes all inbound HTTP traffic from the React frontend (or ext
 - All topology declarations are idempotent — every service declares the full RabbitMQ topology on startup; re-declarations are no-ops.
 - Retry with exponential back-off for both outbox relay failures and consumer handler failures.
 - Permanent dead-letter queues capture messages that exceed the retry budget without data loss.
+- Circuit breakers on the two synchronous cross-service paths (S3→S1 gRPC, S5 webhook) prevent cascading failures.
+- Structured JSON logging with per-request correlation IDs propagated end-to-end from NGINX through all services.
 
 ---
 
@@ -42,12 +50,14 @@ An NGINX gateway routes all inbound HTTP traffic from the React frontend (or ext
 
 | ID | Service Name | Port | Role | Publishes To | Consumes From |
 |----|---|---|---|---|---|
-| S1 | production-machine-service | 8001 | Manages production lines, machines, machine state events, downtime periods, and shift records. Writes domain events to its own outbox; relay publishes to RabbitMQ. | `fp.machine.events` | — |
+| S1 | production-machine-service | 8001 | Manages production lines, machines, machine state events, downtime periods, and shift records. Writes domain events to its own outbox; relay publishes to RabbitMQ. Exposes gRPC `MachineQueryService` for S3. Publishes machine state updates to Redis Pub/Sub (`sf.machine.state`) for SSE fan-out. | `fp.machine.events`, Redis `sf.machine.state` | — |
 | S2 | quality-inspection-service | 8002 | Manages inspection batches, individual inspection records, and nonconformance lifecycle (OPEN → UNDER_REVIEW → DISPOSITIONED). Writes domain events to its own outbox; relay publishes to RabbitMQ. | `fp.quality.events` | — |
-| S3 | operations-intelligence-service | 8003 | Consumes machine state and downtime events from S1 and inspection completion events from S2. Maintains denormalized snapshots for OEE analytics. Exposes the OEE calculation API. | — | `fp.intelligence.machine`, `fp.intelligence.quality` |
+| S3 | operations-intelligence-service | 8003 | Consumes machine state and downtime events from S1 and inspection completion events from S2. Maintains denormalized snapshots for OEE analytics. Exposes the OEE calculation API. Calls S1 gRPC `GetMachineConfig` to retrieve ideal cycle time. Circuit breaker (5-failure threshold, 30 s recovery) protects the gRPC path. | — | `fp.intelligence.machine`, `fp.intelligence.quality` |
 | S4 | incident-corrective-action-service | 8004 | Consumes machine downtime and quality nonconformance events. Auto-creates incidents with corrective actions. Manages the incident lifecycle (OPEN → INVESTIGATING → RESOLVED → CLOSED). | — | `fp.incident.downtime`, `fp.incident.nc` |
+| S5 | alert-notification-service | 8005 | Evaluates configurable alert rules against machine and quality events. Delivers webhook notifications with bounded retries (3 attempts, exponential backoff + jitter) and a circuit breaker (3-failure threshold, 60 s recovery) to avoid hammering failing endpoints. | — | `fp.intelligence.machine`, `fp.intelligence.quality` |
+| S6 | auth-service | 8006 | JWT authentication, user management, and RBAC. Issues HS256 access tokens with scope claims. Provides `/login`, `/me`, `/users` endpoints. | — | — |
 
-**Gateway (NGINX):** Reverse proxy on port 80. Routes `/api/production/` → S1, `/api/quality/` → S2, `/api/intelligence/` → S3, `/api/incidents/` → S4, everything else → React SPA. Strips the service prefix before proxying. Uses Docker's embedded DNS resolver (`127.0.0.11`) for dynamic upstream re-resolution.
+**Gateway (NGINX):** Reverse proxy on port 80. Routes `/api/production/` → S1, `/api/quality/` → S2, `/api/intelligence/` → S3, `/api/incidents/` → S4, `/api/alerts/` → S5, `/api/auth/` → S6, everything else → React SPA. Strips the service prefix before proxying. Uses Docker's embedded DNS resolver (`127.0.0.11`, `valid=5s`) for dynamic upstream re-resolution when replicas are added or removed. Adds `X-Request-ID: $request_id` to all proxy requests and responses.
 
 **Frontend (React SPA):** Static build served by NGINX. Communicates exclusively through the gateway.
 
@@ -398,11 +408,47 @@ Async event bus (RabbitMQ):
 
 ---
 
-## 8. Circuit Breaker and Retry Pattern for Messaging
+## 8. Circuit Breaker and Retry Pattern
 
-FactoryPulse implements retry with dead-lettering at two distinct layers: the outbox relay (producer side) and the message consumer (consumer side).
+### 8.1 Synchronous Cross-Service Calls
 
-### Producer Side: Outbox Relay Retry
+Two synchronous cross-service paths in Phase 3 are protected with circuit breakers and bounded retries.
+
+#### S3 → S1 gRPC (`GetMachineConfig` / `ListMachineConfigs`)
+
+```
+Circuit breaker: CircuitBreaker(failure_threshold=5, recovery_timeout=30s, name="S1_gRPC")
+Retry: 2 total attempts, exponential backoff (0.5s base, 5s max)
+Retry predicate: gRPC UNAVAILABLE status only — not PERMISSION_DENIED, NOT_FOUND, etc.
+
+Degradation path:
+  CircuitOpenError → return None immediately (OEE computed without ideal cycle time)
+  gRPC error after retries → return None
+  None ideal_cycle_time → data_quality = PARTIAL in OEE response
+```
+
+The circuit opens after 5 consecutive gRPC failures and stays open for 30 s. During this window all calls to `get_machine_ideal_cycle_time` and `list_machine_ideal_cycle_times` return `None`/`{}` immediately without touching the network. After 30 s, one probe is allowed (half-open state); if it succeeds the circuit closes; if it fails the circuit re-opens.
+
+#### S5 Webhook Delivery
+
+```
+Circuit breaker: CircuitBreaker(failure_threshold=3, recovery_timeout=60s, name="webhook")
+Retry: 3 total attempts, exponential backoff (1s–30s) + random jitter (0–2s)
+Retryable: HTTP 429, 500, 502, 503, 504 and transport/timeout errors
+Not retried: HTTP 400, 401, 403, 404 — misconfigured URLs
+
+Degradation path:
+  CircuitOpenError → deliver_webhook returns (False, "Circuit open: webhook delivery suspended")
+  Delivery failure recorded in alert delivery log
+```
+
+Non-retried status codes (4xx) indicate a misconfigured webhook URL. Retrying a 400/401 would waste resources without any chance of success.
+
+### 8.2 Messaging Retries (Outbox Relay and Consumer Side)
+
+Shop Floor implements retry with dead-lettering at two distinct layers: the outbox relay (producer side) and the message consumer (consumer side).
+
+##### Producer Side: Outbox Relay Retry
 
 The relay uses application-level retry with explicit back-off rather than broker-side retry, because the relay has access to the full outbox row state.
 
@@ -415,7 +461,7 @@ Attempt 4  → status = FAILED (permanent; human intervention required)
 
 If the relay's RabbitMQ connection drops entirely, the relay loop catches the exception, waits 5 seconds, and reconnects. This outer reconnect loop acts as a crude connection-level circuit breaker: a persistent broker outage puts all relay cycles into a 5-second reconnect wait without hammering the broker.
 
-### Consumer Side: Message-Level Retry via Broker TTL
+#### Consumer Side: Message-Level Retry via Broker TTL
 
 When a consumer handler raises an exception processing a message, the consumer's `_route_to_retry_or_dead()` function takes over:
 
@@ -442,7 +488,7 @@ This design ensures:
 - Messages that exceed 3 retries land in `Q.dead` for operator inspection rather than being dropped.
 - If the routing-to-retry step itself fails, the consumer falls back to `nack(requeue=False)`, which triggers the main queue's `x-dead-letter-exchange` binding and routes the message to the DLQ via the broker.
 
-### Consumer Reconnect Loop
+#### Consumer Reconnect Loop
 
 Both S3 and S4 wrap their consumer task in a reconnect loop identical to the relay:
 
@@ -517,29 +563,40 @@ The Docker Compose file at the repository root defines all services in a single 
 
 ```
 Services:
-  postgres        — postgres:16-alpine, single instance, four databases
+  postgres        — postgres:16-alpine, single instance, six databases
                     init-databases.sh creates production_db, quality_db,
-                    intelligence_db, incident_db with dedicated users
+                    intelligence_db, incident_db, alerts_db, auth_db
+                    with dedicated users
   rabbitmq        — rabbitmq:3.13-management-alpine
                     management UI on :15672
-  production-service  — fp_production, :8001
-  quality-service     — fp_quality, :8002
-  intelligence-service— fp_intelligence, :8003
-  incident-service    — fp_incident, :8004
+                    Prometheus exporter plugin on :15692
+  redis           — redis:7.4-alpine, maxmemory 256 MB allkeys-lru
+  production-service  — :8001 (HTTP), gRPC internal only (no host port)
+  quality-service     — :8002
+  intelligence-service— :8003
+  incident-service    — :8004
+  alert-service       — :8005
+  auth-service        — :8006
+  prometheus          — prom/prometheus:v2.55.0, :9090
+  grafana             — grafana/grafana:11.3.0, :3001 (host)
   frontend            — React build served by NGINX, :3000 (internal)
   gateway             — nginx:1.27-alpine, :80 (host-exposed)
 
 Volumes:
   postgres_data   — persists PostgreSQL data across restarts
   rabbitmq_data   — persists RabbitMQ definitions and messages
+  grafana_data    — persists Grafana configuration
 
 Dependency order:
-  postgres + rabbitmq start first (health checks)
-  S1–S4 start after both pass healthy
-  gateway starts after S1–S4 and frontend
+  postgres + rabbitmq + redis start first (health checks)
+  S1–S6 start after infra passes healthy
+  gateway starts after S1–S6 and frontend
+  prometheus/grafana start after app services
 ```
 
-Each application service uses `restart: unless-stopped` and exposes a `/health` endpoint checked by Docker's health check (`curl -sf http://localhost:{PORT}/health`). S3 also exposes `/ready`.
+Application services do NOT use `container_name`. Without a fixed container name, Docker Compose assigns names `{project}_{service}_{n}`, and all replicas of a service register under the same DNS name. NGINX uses the Docker resolver (`127.0.0.11`, `valid=5s`) to pick up new IPs as `--scale` adds or removes replicas.
+
+The gRPC port 50051 is NOT host-exposed. It is internal only — `intelligence-service` connects to `production-service:50051` within the Docker network. Only one process can bind a host port, so removing the mapping is required before `--scale production-service=2`.
 
 ### Kubernetes (Production)
 
@@ -549,7 +606,7 @@ Kubernetes manifests are in `k8s/` under the `factorypulse` namespace.
 Namespace:  factorypulse
 
 Per application service (production-service, quality-service,
-intelligence-service, incident-service):
+intelligence-service, incident-service, alert-service, auth-service):
   Deployment  — 1 replica
                 image: shopfloor-{service}:latest, imagePullPolicy: Never
                 resources: requests 100m CPU / 128Mi RAM
@@ -557,6 +614,10 @@ intelligence-service, incident-service):
                 livenessProbe:  GET /health, initialDelay 30s, period 15s
                 readinessProbe: GET /ready,  initialDelay 10s, period 5s
   Service     — ClusterIP exposing the service's container port
+
+production-service additionally exposes:
+  containerPort: 50051 (gRPC)
+  Service port: 50051 (ClusterIP, for S3 → S1 gRPC)
 
 Shared infrastructure:
   postgresql/     — StatefulSet or Deployment + PersistentVolumeClaim
@@ -575,4 +636,122 @@ Secrets are mounted via `secretKeyRef` references in each `Deployment`; password
 
 **Rolling update strategy:** The default `RollingUpdate` strategy (25% max unavailable, 25% max surge) is used. Because both outbox relay and consumers are designed to reconnect on failures, a rolling pod replacement causes at most a brief reconnect delay, not message loss.
 
-**Scaling note:** At the current milestone (Milestone 3), all application services run as single replicas. The `SELECT ... FOR UPDATE SKIP LOCKED` pattern in the outbox relay safely supports horizontal scaling of S1 or S2 to multiple replicas — each relay instance claims a disjoint batch of `PENDING` rows. Consumer services (S3, S4) can similarly be scaled horizontally because RabbitMQ distributes messages across competing consumers on the same queue; the `processed_events` idempotency guard prevents duplicates from redelivery.
+**Scaling note:** At the current milestone, all application services run as single replicas. The `SELECT ... FOR UPDATE SKIP LOCKED` pattern in the outbox relay safely supports horizontal scaling of S1 or S2 to multiple replicas — each relay instance claims a disjoint batch of `PENDING` rows. Consumer services (S3, S4, S5) can similarly be scaled horizontally because RabbitMQ distributes messages across competing consumers on the same queue; the `processed_events` idempotency guard prevents duplicates from redelivery.
+
+---
+
+## 11. SSE Multi-Replica Fan-Out via Redis Pub/Sub
+
+**Problem:** The original `BroadcastHub` is an in-process `asyncio.Queue` set. When S1 runs as multiple replicas, an event ingested by replica A is only delivered to SSE clients connected to replica A. Clients on other replicas never see the event.
+
+**Solution (dual-publish):**
+
+```
+ingest_machine_event()
+  │
+  ├─► hub.publish(update)        # sync, in-process
+  │       └── gRPC StreamMachineStatus subscribers on THIS replica
+  │
+  └─► await publish_machine_event(update)  # async, Redis Pub/Sub
+          └── Redis channel: sf.machine.state
+                  └── SSE /stream on ALL replicas
+```
+
+The SSE endpoint (`/machine-events/stream`) subscribes to the Redis channel `sf.machine.state` using `aioredis.pubsub`. It polls every 1 s via `get_message(timeout=1.0)`:
+- If a message arrives, it is forwarded as an SSE event.
+- If no message arrives for 25 s, a heartbeat event (`{"type":"heartbeat"}`) is sent to keep the connection alive through proxies.
+- If Redis becomes unavailable, the subscribe call fails, the generator exits, and the SSE connection closes cleanly. The client receives a final `connected` event and then no more events until it reconnects (at which point Redis availability is retried).
+
+The `BroadcastHub` and its gRPC usage are unchanged. Only the SSE delivery path is affected.
+
+**Scaling demo:**
+
+```bash
+docker compose up --scale production-service=2 -d
+# NGINX re-resolves the DNS every 5s and distributes requests across both replicas.
+# SSE clients on either replica receive events ingested by either replica.
+```
+
+**Known limitation:** The gRPC `StreamMachineStatus` RPC uses the in-process hub only. With multiple replicas, a gRPC streaming client only sees events processed by the replica it connected to. There is no current caller of this RPC in any service; this limitation is noted for completeness.
+
+---
+
+## 12. Structured JSON Logging and Request-ID Propagation
+
+### JSON Logging
+
+Each service calls `configure_json_logging(service_name)` (from `fp_auth.middleware`) at startup. This installs a root-level `logging.Handler` with a `_JSONFormatter` that emits one JSON object per log record:
+
+```json
+{"ts":"2026-11-28T10:00:00.000000+00:00","level":"INFO","service":"production-service","request_id":"a1b2c3d4...","logger":"app.api.machine_events","msg":"Ingested machine state change"}
+```
+
+All fields except `msg` are structured and queryable by log aggregation tools (e.g. `jq`, Loki, CloudWatch).
+
+### Request-ID Propagation
+
+A correlation ID flows end-to-end through every request:
+
+```
+Browser → NGINX ($request_id built-in variable)
+       → proxy_set_header X-Request-ID $request_id
+       → FastAPI (fp_auth attach_request_id middleware)
+           reads X-Request-ID header
+           stores in ContextVar[str] _request_id_var
+           every log record includes request_id from ContextVar
+           response header: X-Request-ID: {id}
+       → client sees X-Request-ID response header
+```
+
+NGINX's `$request_id` is a 32-character lowercase hex UUID4 generated per connection. If a client sends its own `X-Request-ID` header, NGINX overwrites it (via `proxy_set_header`), so the gateway is authoritative. If a request bypasses the gateway (direct service access), the FastAPI middleware generates a `req-{uuid4}` ID locally.
+
+The ContextVar is set in a `try/finally` block so it is always reset after the response, preventing ID leakage across requests in the asyncio event loop.
+
+---
+
+## 13. Observability: Prometheus and Grafana
+
+### Metrics Collection
+
+Each service exposes a `/metrics` endpoint (unauthenticated, Prometheus text format) via `prometheus-fastapi-instrumentator`. The endpoint is on the service's internal port (not proxied through NGINX) so it is accessible only from within the Docker network.
+
+Standard metrics exposed:
+- `http_requests_total{method, status, handler}` — request counter
+- `http_request_duration_seconds` — latency histogram (P50/P95/P99 computable)
+
+Additional metric from `fp_auth.circuit_breaker`:
+- `factoryPulse_circuit_breaker_state{name}` — 0=closed, 1=half-open, 2=open (requires `prometheus_client` import, present as a transitive dependency)
+
+RabbitMQ exposes its built-in Prometheus endpoint at `:15692/metrics` via the `rabbitmq_prometheus` plugin:
+- `rabbitmq_queue_messages_ready{queue, vhost}` — queue depth
+- `rabbitmq_queue_messages_unacknowledged{queue, vhost}` — in-flight count
+
+### Scrape Configuration
+
+`monitoring/prometheus.yml` scrapes all 6 services and RabbitMQ on a 15 s interval. In Docker Compose, service names resolve via Docker DNS (e.g. `production-service:8001`).
+
+### Grafana Dashboard
+
+Pre-provisioned dashboard (`monitoring/grafana/dashboards/factoryPulse.json`) includes panels for:
+- Request rate per service
+- 5xx error rate per service
+- P95 / P50 latency per service
+- Circuit breaker state gauge (closed/half-open/open per breaker name)
+- RabbitMQ queue depth per queue
+
+Access at `http://localhost:3001` (anonymous read-only, admin login: `admin` / value of `GRAFANA_ADMIN_PASSWORD` env var, default `admin`).
+
+---
+
+## 14. Known Limitations
+
+| Limitation | Mitigation / Note |
+|---|---|
+| gRPC `StreamMachineStatus` is single-replica only | No current caller; documented; fix: subscribe gRPC streaming to Redis Pub/Sub |
+| SSE requires Redis (stream ends if Redis unavailable) | Redis already required for rate limiting; logs warning; acceptable |
+| PostgreSQL is single-primary | PgBouncer + read replicas are production concerns; out of scope |
+| Connection pool × replicas may exhaust PG's `max_connections` | PgBouncer is the solution; documented |
+| Circuit breaker state is per-process | With multiple replicas, each has an independent circuit breaker; acceptable for academic demo |
+| RabbitMQ is single-node | Clustering is a production concern; out of scope |
+| At-least-once delivery, not exactly-once | Consumer idempotency guards (`processed_events` table, unique constraints) provide partial protection; documented intentionally |
+| Grafana and Prometheus have no authentication configured | Internal demo only; production deployments must enable Grafana auth and restrict Prometheus access |

@@ -36,11 +36,11 @@ export default function ProductionLines() {
 
   const columns = [
     { key: 'name', header: 'Name', render: (l: ProductionLine) => (
-      <span style={{ fontWeight: 600, color: 'var(--fp-blue-600)', cursor: 'pointer' }}>{l.name}</span>
+      <span style={{ fontWeight: 600, color: 'var(--sf-blue-600)', cursor: 'pointer' }}>{l.name}</span>
     )},
     { key: 'plant_id', header: 'Plant' },
     { key: 'description', header: 'Description', render: (l: ProductionLine) => (
-      <span style={{ color: 'var(--fp-text-secondary)' }}>{l.description ?? '—'}</span>
+      <span style={{ color: 'var(--sf-text-secondary)' }}>{l.description ?? '—'}</span>
     )},
     { key: 'created_at', header: 'Created', render: (l: ProductionLine) => (
       <span>{new Date(l.created_at).toLocaleDateString()}</span>
@@ -53,13 +53,13 @@ export default function ProductionLines() {
         title="Production Lines"
         breadcrumbs={[{ label: 'Production' }]}
         actions={
-          <button className="fp-btn fp-btn-primary" onClick={() => setCreating(true)}>
+          <button className="sf-btn fp-btn-primary" onClick={() => setCreating(true)}>
             + New Line
           </button>
         }
       />
 
-      <div className="fp-card" style={{ padding: 0 }}>
+      <div className="sf-card" style={{ padding: 0 }}>
         <DataTable
           columns={columns}
           rows={lines ?? []}
@@ -72,8 +72,8 @@ export default function ProductionLines() {
       <Modal open={creating} onClose={() => setCreating(false)} title="New Production Line"
         footer={
           <>
-            <button className="fp-btn" onClick={() => setCreating(false)}>Cancel</button>
-            <button className="fp-btn fp-btn-primary" form="line-form" type="submit" disabled={submitting}>
+            <button className="sf-btn" onClick={() => setCreating(false)}>Cancel</button>
+            <button className="sf-btn fp-btn-primary" form="line-form" type="submit" disabled={submitting}>
               {submitting ? 'Creating…' : 'Create'}
             </button>
           </>
@@ -82,15 +82,15 @@ export default function ProductionLines() {
         <form id="line-form" onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Name *
-            <input className="fp-input" required value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+            <input className="sf-input" required value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Plant ID *
-            <input className="fp-input" required value={form.plant_id} onChange={e => setForm(f => ({ ...f, plant_id: e.target.value }))} />
+            <input className="sf-input" required value={form.plant_id} onChange={e => setForm(f => ({ ...f, plant_id: e.target.value }))} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Description
-            <input className="fp-input" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
+            <input className="sf-input" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
           </label>
         </form>
       </Modal>

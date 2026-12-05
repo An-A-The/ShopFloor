@@ -1,0 +1,279 @@
+.root {
+  min-height: 100vh;
+  background: #111113;
+  color: #e4e4e7;
+  display: flex;
+  flex-direction: column;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+}
+
+/* ── Navbar ──────────────────────────────────────────────────── */
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 40px;
+  height: 52px;
+  border-bottom: 1px solid #27272a;
+  position: sticky;
+  top: 0;
+  background: #111113;
+  z-index: 10;
+}
+
+.navBrand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.navLogo {
+  width: 26px;
+  height: 26px;
+  background: #3b7dd8;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.03em;
+}
+
+.navName {
+  font-size: 14px;
+  font-weight: 600;
+  color: #e4e4e7;
+  letter-spacing: -0.01em;
+}
+
+.navLogin {
+  background: transparent;
+  border: 1px solid #27272a;
+  color: #8c8c99;
+  padding: 5px 14px;
+  border-radius: 5px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.1s, color 0.1s;
+}
+
+.navLogin:hover {
+  border-color: #52525c;
+  color: #e4e4e7;
+}
+
+/* ── Hero ────────────────────────────────────────────────────── */
+.hero {
+  padding: 100px 40px 80px;
+  display: flex;
+  justify-content: center;
+}
+
+.heroInner {
+  max-width: 580px;
+  text-align: center;
+}
+
+.heroBadge {
+  display: inline-block;
+  background: rgba(59, 125, 216, 0.08);
+  border: 1px solid rgba(59, 125, 216, 0.2);
+  color: #60a5fa;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 4px;
+  margin-bottom: 24px;
+}
+
+.heroTitle {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: #e4e4e7;
+  margin: 0 0 18px;
+}
+
+.heroSub {
+  font-size: 16px;
+  color: #8c8c99;
+  line-height: 1.65;
+  margin: 0 0 36px;
+}
+
+.heroCta {
+  background: #3b7dd8;
+  color: #fff;
+  border: none;
+  padding: 10px 24px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.heroCta:hover { background: #4a8ee8; }
+
+/* ── Features ────────────────────────────────────────────────── */
+.features {
+  padding: 60px 40px;
+  border-top: 1px solid #27272a;
+}
+
+.featuresInner {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.sectionTitle {
+  font-size: 11px;
+  font-weight: 500;
+  color: #52525c;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 0 0 28px;
+  text-align: center;
+}
+
+.featureGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1px;
+  background: #27272a;
+  border: 1px solid #27272a;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .featureGrid { grid-template-columns: 1fr; }
+}
+
+.featureCard {
+  background: #18181b;
+  padding: 24px;
+  transition: background 0.1s;
+}
+
+.featureCard:hover { background: #1f1f24; }
+
+.featureIcon {
+  display: block;
+  font-size: 18px;
+  color: #52525c;
+  margin-bottom: 12px;
+}
+
+.featureTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: #e4e4e7;
+  margin: 0 0 6px;
+  letter-spacing: -0.01em;
+}
+
+.featureDesc {
+  font-size: 13px;
+  color: #8c8c99;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* ── Architecture strip ──────────────────────────────────────── */
+.architecture {
+  border-top: 1px solid #27272a;
+  border-bottom: 1px solid #27272a;
+  padding: 28px 40px;
+  background: #18181b;
+}
+
+.archInner {
+  max-width: 900px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.archItem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+}
+
+.archNum {
+  font-size: 22px;
+  font-weight: 600;
+  color: #e4e4e7;
+  letter-spacing: -0.02em;
+}
+
+.archLabel {
+  font-size: 11px;
+  color: #52525c;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.archDivider {
+  width: 1px;
+  height: 32px;
+  background: #27272a;
+  flex-shrink: 0;
+}
+
+/* ── CTA section ─────────────────────────────────────────────── */
+.ctaSection {
+  padding: 80px 40px;
+  text-align: center;
+}
+
+.ctaTitle {
+  font-size: 26px;
+  font-weight: 600;
+  color: #e4e4e7;
+  letter-spacing: -0.02em;
+  margin: 0 0 10px;
+}
+
+.ctaSub {
+  font-size: 14px;
+  color: #8c8c99;
+  margin: 0 0 28px;
+}
+
+.ctaBtn {
+  background: transparent;
+  border: 1px solid #27272a;
+  color: #8c8c99;
+  padding: 9px 22px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.1s, color 0.1s;
+}
+
+.ctaBtn:hover {
+  border-color: #52525c;
+  color: #e4e4e7;
+}
+
+/* ── Footer ──────────────────────────────────────────────────── */
+.footer {
+  margin-top: auto;
+  border-top: 1px solid #27272a;
+  padding: 18px 40px;
+  font-size: 12px;
+  color: #52525c;
+  text-align: center;
+}

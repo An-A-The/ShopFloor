@@ -7,6 +7,9 @@ WORKDIR /app
 COPY packages/fp-events /tmp/fp-events
 RUN pip install --no-cache-dir /tmp/fp-events && rm -rf /tmp/fp-events
 
+COPY packages/fp-auth /tmp/fp-auth
+RUN pip install --no-cache-dir /tmp/fp-auth && rm -rf /tmp/fp-auth
+
 COPY services/production-machine-service/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
@@ -17,5 +20,6 @@ COPY --chown=appuser:appgroup services/production-machine-service/. .
 USER appuser
 ENV PORT=8001
 EXPOSE 8001
+EXPOSE 50051
 ENTRYPOINT ["/docker-entrypoint.sh"]
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001"]

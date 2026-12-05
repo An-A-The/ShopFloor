@@ -1,0 +1,133 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sf-bg);
+  padding: 24px;
+}
+
+.card {
+  width: 380px;
+  background: var(--sf-surface);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-lg);
+  padding: 32px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 32px;
+}
+
+.brandIcon {
+  width: 32px;
+  height: 32px;
+  background: var(--sf-blue-600);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  letter-spacing: 0.02em;
+}
+
+.brandName {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--sf-text-primary);
+  letter-spacing: -0.02em;
+}
+
+.heading {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--sf-text-primary);
+  letter-spacing: -0.015em;
+  margin-bottom: 4px;
+}
+
+.subheading {
+  font-size: 13px;
+  color: var(--sf-text-secondary);
+  margin-bottom: 24px;
+}
+
+.field {
+  margin-bottom: 16px;
+}
+
+.label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sf-text-secondary);
+  margin-bottom: 6px;
+}
+
+.input {
+  width: 100%;
+  background: var(--sf-elevated);
+  border: 1px solid var(--sf-border);
+  color: var(--sf-text-primary);
+  padding: 9px 12px;
+  font-size: 14px;
+  border-radius: var(--sf-radius);
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.input:focus {
+  border-color: var(--sf-blue-600);
+  box-shadow: 0 0 0 2px rgba(59, 125, 216, 0.15);
+}
+
+.error {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  background: var(--sf-red-bg);
+  border: 1px solid rgba(248, 81, 73, 0.3);
+  color: var(--sf-red);
+  font-size: 13px;
+  border-radius: var(--sf-radius);
+}
+
+.button {
+  width: 100%;
+  background: var(--sf-blue-600);
+  color: #fff;
+  border: none;
+  padding: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: var(--sf-radius);
+  transition: background 0.15s;
+  letter-spacing: -0.01em;
+  margin-top: 4px;
+}
+
+.button:hover:not(:disabled) { background: #388bfd; }
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.backLink {
+  display: block;
+  text-align: center;
+  margin-top: 20px;
+  font-size: 12px;
+  color: var(--sf-text-muted);
+}
+
+.backLink a {
+  color: var(--sf-text-secondary);
+}
+
+.backLink a:hover { text-decoration: underline; }

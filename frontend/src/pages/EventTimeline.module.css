@@ -1,0 +1,144 @@
+.selectors {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.selectorGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 220px;
+}
+.selectorGroup label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sf-text-muted);
+}
+
+.machineInfo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--sf-text-secondary);
+  margin-bottom: 12px;
+  padding: 6px 10px;
+  background: var(--sf-surface);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius);
+}
+.machineInfo strong { color: var(--sf-text-primary); }
+.machineInfoLabel { color: var(--sf-text-muted); font-size: 11px; }
+.sep { color: var(--sf-border); }
+
+.empty {
+  font-size: 12px;
+  color: var(--sf-text-muted);
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  position: relative;
+}
+
+.timelineRow {
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
+}
+.timelineRow:hover .timelineContent { background: var(--sf-blue-100); border-radius: var(--sf-radius); }
+
+.timelineLine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 16px;
+  flex-shrink: 0;
+  padding-top: 4px;
+  position: relative;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  z-index: 1;
+}
+
+.connector {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 1px;
+  height: 100%;
+  background: var(--sf-border);
+  z-index: 0;
+}
+
+.timelineContent {
+  flex: 1;
+  padding: 4px 8px;
+}
+
+.eventHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.newState {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.prevState {
+  font-size: 11px;
+  color: var(--sf-text-muted);
+}
+
+.eventTime {
+  font-size: 11px;
+  color: var(--sf-text-secondary);
+  font-family: monospace;
+  margin-left: auto;
+}
+
+.eventMeta {
+  display: flex;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--sf-text-muted);
+  margin-top: 2px;
+}
+
+.notes {
+  font-style: italic;
+  color: var(--sf-text-secondary);
+}
+
+.eventId {
+  font-size: 10px;
+  color: var(--sf-text-muted);
+  margin-top: 2px;
+}
+.eventId code {
+  font-family: monospace;
+  font-size: 10px;
+}
+
+.loadMoreRow {
+  display: flex;
+  justify-content: center;
+  padding-top: 12px;
+  border-top: 1px solid var(--sf-border);
+  margin-top: 8px;
+}

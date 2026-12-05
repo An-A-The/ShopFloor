@@ -37,7 +37,7 @@ export default function MachineList() {
 
   const columns = [
     { key: 'name', header: 'Machine', render: (m: Machine) => (
-      <span style={{ fontWeight: 600, color: 'var(--fp-blue-600)', cursor: 'pointer' }}>{m.name}</span>
+      <span style={{ fontWeight: 600, color: 'var(--sf-blue-600)', cursor: 'pointer' }}>{m.name}</span>
     )},
     { key: 'machine_type', header: 'Type', render: (m: Machine) => (
       <span>{m.machine_type ?? '—'}</span>
@@ -57,13 +57,13 @@ export default function MachineList() {
           { label: `Line ${lineId?.slice(0, 8)}…` },
         ]}
         actions={
-          <button className="fp-btn fp-btn-primary" onClick={() => setCreating(true)}>
+          <button className="sf-btn fp-btn-primary" onClick={() => setCreating(true)}>
             + Add Machine
           </button>
         }
       />
 
-      <div className="fp-card" style={{ padding: 0 }}>
+      <div className="sf-card" style={{ padding: 0 }}>
         <DataTable
           columns={columns}
           rows={machines ?? []}
@@ -76,8 +76,8 @@ export default function MachineList() {
       <Modal open={creating} onClose={() => setCreating(false)} title="Add Machine"
         footer={
           <>
-            <button className="fp-btn" onClick={() => setCreating(false)}>Cancel</button>
-            <button className="fp-btn fp-btn-primary" form="machine-form" type="submit" disabled={submitting}>
+            <button className="sf-btn" onClick={() => setCreating(false)}>Cancel</button>
+            <button className="sf-btn fp-btn-primary" form="machine-form" type="submit" disabled={submitting}>
               {submitting ? 'Adding…' : 'Add'}
             </button>
           </>
@@ -86,15 +86,15 @@ export default function MachineList() {
         <form id="machine-form" onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Name *
-            <input className="fp-input" required value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+            <input className="sf-input" required value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Type
-            <input className="fp-input" value={form.machine_type} onChange={e => setForm(f => ({ ...f, machine_type: e.target.value }))} />
+            <input className="sf-input" value={form.machine_type} onChange={e => setForm(f => ({ ...f, machine_type: e.target.value }))} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Plant ID *
-            <input className="fp-input" required value={form.plant_id} onChange={e => setForm(f => ({ ...f, plant_id: e.target.value }))} />
+            <input className="sf-input" required value={form.plant_id} onChange={e => setForm(f => ({ ...f, plant_id: e.target.value }))} />
           </label>
         </form>
       </Modal>

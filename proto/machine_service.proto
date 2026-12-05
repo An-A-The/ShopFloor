@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package shop_floor;
+
+// MachineQueryService — synchronous internal RPC interface exposed by S1.
+// S3 (Operations Intelligence) uses these RPCs to retrieve machine configuration
+// data at OEE calculation time, avoiding the need for callers to supply
+// ideal_cycle_time_seconds as an external parameter.
+service MachineQueryService {
+  // Unary: fetch static config for a single machine
+  rpc GetMachineConfig (MachineConfigRequest) returns (MachineConfigResponse);
+
+  // Unary: batch-fetch configs for all machines on a production line
+  rpc ListMachineConfigs (ListMachineConfigsRequest) returns (ListMachineConfigsResponse);
+
+  // Server-streaming: subscribe to live machine state-change events
+  rpc StreamMachineStatus (StreamMachineStatusRequest) returns (stream MachineStatusEvent);
+}
+
+message MachineConfigRequest {
+  string machine_id = 1;
+}
+
+message MachineConfigResponse {
+  string machine_id              = 1;
+  string name                    = 2;
+  string machine_type            = 3;
+  string status                  = 4;  // ACTIVE / INACTIVE / DECOMMISSIONED
+  string line_id                 = 5;
+  string plant_id                = 6;
+  float  ideal_cycle_time_seconds = 7;  // 0.0 if not configured
+}
+
+message ListMachineConfigsRequest {
+  string line_id = 1;
+}
+
+message ListMachineConfigsResponse {
+  repeated MachineConfigResponse machines = 1;
+}
+
+message StreamMachineStatusRequest {
+  // Empty list = subscribe to all machines.
+  // Populate to filter events to specific machine IDs only.
+  repeated string machine_ids = 1;
+}
+
+message MachineStatusEvent {
+  string machine_id     = 1;
+  string line_id        = 2;
+  string plant_id       = 3;
+  string new_state      = 4;  // RUNNING / IDLE / STOPPED / FAULT
+  string previous_state = 5;
+  string occurred_at    = 6;  // ISO 8601 UTC timestamp
+}

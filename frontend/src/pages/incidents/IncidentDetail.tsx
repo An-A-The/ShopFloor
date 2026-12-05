@@ -100,7 +100,7 @@ export default function IncidentDetail() {
     { key: 'assigned_to', header: 'Assigned', render: (ca: CorrectiveAction) => <span>{ca.assigned_to ?? '—'}</span> },
     { key: 'due_date', header: 'Due', render: (ca: CorrectiveAction) => <span>{ca.due_date ? new Date(ca.due_date).toLocaleDateString() : '—'}</span> },
     { key: 'actions', header: '', render: (ca: CorrectiveAction) => ca.status === 'OPEN' ? (
-      <button className="fp-btn" style={{ fontSize: 12, padding: '3px 10px' }}
+      <button className="sf-btn" style={{ fontSize: 12, padding: '3px 10px' }}
         onClick={e => { e.stopPropagation(); handleCompleteCA(ca.id) }}>
         Complete
       </button>
@@ -125,9 +125,9 @@ export default function IncidentDetail() {
         ]}
         actions={
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="fp-btn" onClick={() => setAssigning(true)}>Assign</button>
+            <button className="sf-btn" onClick={() => setAssigning(true)}>Assign</button>
             {nextStatus && (
-              <button className="fp-btn fp-btn-primary" onClick={() => setTransitioning(true)}>
+              <button className="sf-btn fp-btn-primary" onClick={() => setTransitioning(true)}>
                 → {nextStatus}
               </button>
             )}
@@ -154,16 +154,16 @@ export default function IncidentDetail() {
       </div>
 
       {incident.description && (
-        <div className="fp-card" style={{ marginBottom: 16 }}>
-          <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--fp-text-secondary)', textTransform: 'uppercase', letterSpacing: 0.4, margin: '0 0 8px' }}>Description</h3>
-          <p style={{ fontSize: 13.5, color: 'var(--fp-text-primary)', margin: 0 }}>{incident.description}</p>
+        <div className="sf-card" style={{ marginBottom: 16 }}>
+          <h3 style={{ fontSize: 13, fontWeight: 600, color: 'var(--sf-text-secondary)', textTransform: 'uppercase', letterSpacing: 0.4, margin: '0 0 8px' }}>Description</h3>
+          <p style={{ fontSize: 13.5, color: 'var(--sf-text-primary)', margin: 0 }}>{incident.description}</p>
         </div>
       )}
 
-      <div className="fp-card" style={{ padding: 0, marginBottom: 16 }}>
-        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--fp-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div className="sf-card" style={{ padding: 0, marginBottom: 16 }}>
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--sf-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontWeight: 600, fontSize: 13 }}>Corrective Actions</span>
-          <button className="fp-btn fp-btn-primary" style={{ fontSize: 12, padding: '4px 12px' }} onClick={() => setAddingCA(true)}>
+          <button className="sf-btn fp-btn-primary" style={{ fontSize: 12, padding: '4px 12px' }} onClick={() => setAddingCA(true)}>
             + Add
           </button>
         </div>
@@ -175,8 +175,8 @@ export default function IncidentDetail() {
         />
       </div>
 
-      <div className="fp-card" style={{ padding: 0 }}>
-        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--fp-border)', fontWeight: 600, fontSize: 13 }}>
+      <div className="sf-card" style={{ padding: 0 }}>
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--sf-border)', fontWeight: 600, fontSize: 13 }}>
           Audit History
         </div>
         <DataTable
@@ -191,8 +191,8 @@ export default function IncidentDetail() {
       <Modal open={transitioning} onClose={() => setTransitioning(false)} title={`Transition to ${nextStatus}`}
         footer={
           <>
-            <button className="fp-btn" onClick={() => setTransitioning(false)}>Cancel</button>
-            <button className="fp-btn fp-btn-primary" onClick={handleTransition} disabled={submitting}>
+            <button className="sf-btn" onClick={() => setTransitioning(false)}>Cancel</button>
+            <button className="sf-btn fp-btn-primary" onClick={handleTransition} disabled={submitting}>
               {submitting ? 'Updating…' : 'Confirm'}
             </button>
           </>
@@ -207,8 +207,8 @@ export default function IncidentDetail() {
       <Modal open={assigning} onClose={() => setAssigning(false)} title="Assign Incident"
         footer={
           <>
-            <button className="fp-btn" onClick={() => setAssigning(false)}>Cancel</button>
-            <button className="fp-btn fp-btn-primary" form="assign-form" type="submit" disabled={submitting}>
+            <button className="sf-btn" onClick={() => setAssigning(false)}>Cancel</button>
+            <button className="sf-btn fp-btn-primary" form="assign-form" type="submit" disabled={submitting}>
               {submitting ? 'Assigning…' : 'Assign'}
             </button>
           </>
@@ -217,7 +217,7 @@ export default function IncidentDetail() {
         <form id="assign-form" onSubmit={handleAssign}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Assignee *
-            <input className="fp-input" required value={assignee} onChange={e => setAssignee(e.target.value)} placeholder="Employee ID or name" />
+            <input className="sf-input" required value={assignee} onChange={e => setAssignee(e.target.value)} placeholder="Employee ID or name" />
           </label>
         </form>
       </Modal>
@@ -226,8 +226,8 @@ export default function IncidentDetail() {
       <Modal open={addingCA} onClose={() => setAddingCA(false)} title="Add Corrective Action"
         footer={
           <>
-            <button className="fp-btn" onClick={() => setAddingCA(false)}>Cancel</button>
-            <button className="fp-btn fp-btn-primary" form="ca-form" type="submit" disabled={submitting}>
+            <button className="sf-btn" onClick={() => setAddingCA(false)}>Cancel</button>
+            <button className="sf-btn fp-btn-primary" form="ca-form" type="submit" disabled={submitting}>
               {submitting ? 'Adding…' : 'Add'}
             </button>
           </>
@@ -236,19 +236,19 @@ export default function IncidentDetail() {
         <form id="ca-form" onSubmit={handleCreateCA} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Action Type *
-            <input className="fp-input" required value={caForm.action_type} onChange={e => setCaForm(f => ({ ...f, action_type: e.target.value }))} />
+            <input className="sf-input" required value={caForm.action_type} onChange={e => setCaForm(f => ({ ...f, action_type: e.target.value }))} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Description *
-            <textarea className="fp-input" required value={caForm.description} onChange={e => setCaForm(f => ({ ...f, description: e.target.value }))} rows={3} />
+            <textarea className="sf-input" required value={caForm.description} onChange={e => setCaForm(f => ({ ...f, description: e.target.value }))} rows={3} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Assigned To
-            <input className="fp-input" value={caForm.assigned_to} onChange={e => setCaForm(f => ({ ...f, assigned_to: e.target.value }))} />
+            <input className="sf-input" value={caForm.assigned_to} onChange={e => setCaForm(f => ({ ...f, assigned_to: e.target.value }))} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Due Date
-            <input className="fp-input" type="date" value={caForm.due_date} onChange={e => setCaForm(f => ({ ...f, due_date: e.target.value }))} />
+            <input className="sf-input" type="date" value={caForm.due_date} onChange={e => setCaForm(f => ({ ...f, due_date: e.target.value }))} />
           </label>
         </form>
       </Modal>

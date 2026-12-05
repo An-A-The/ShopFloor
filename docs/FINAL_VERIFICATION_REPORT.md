@@ -1,4 +1,4 @@
-# FactoryPulse — Final Verification Report
+# Shop Floor — Final Verification Report
 
 **Date:** 2026-11-22  
 **Milestone:** 5 — Final Integration, Kubernetes Deployment, End-to-End Testing
@@ -21,10 +21,10 @@
 
 ```bash
 # Backend unit tests (each service, run inside its container)
-docker exec fp_production  python -m pytest tests/ -v
-docker exec fp_quality     python -m pytest tests/ -v
-docker exec fp_intelligence python -m pytest tests/ -v
-docker exec fp_incident    python -m pytest tests/ -v
+docker exec sf_production  python -m pytest tests/ -v
+docker exec sf_quality     python -m pytest tests/ -v
+docker exec sf_intelligence python -m pytest tests/ -v
+docker exec sf_incident    python -m pytest tests/ -v
 
 # Frontend tests
 cd frontend && npm test
@@ -41,14 +41,14 @@ All 8 services healthy at time of verification:
 
 ```
 NAME              STATUS
-fp_frontend       Up (healthy)
-fp_gateway        Up (healthy)
-fp_incident       Up (healthy)
-fp_intelligence   Up (healthy)
-fp_postgres       Up (healthy)
-fp_production     Up (healthy)
-fp_quality        Up (healthy)
-fp_rabbitmq       Up (healthy)
+sf_frontend       Up (healthy)
+sf_gateway        Up (healthy)
+sf_incident       Up (healthy)
+sf_intelligence   Up (healthy)
+sf_postgres       Up (healthy)
+sf_production     Up (healthy)
+sf_quality        Up (healthy)
+sf_rabbitmq       Up (healthy)
 ```
 
 ### Health Endpoint Verification
@@ -165,7 +165,7 @@ curl -u fp_rabbit:fp_rabbit_pass http://localhost:15672/api/queues
 
 ```bash
 # Inspect outbox tables in each service's DB
-docker exec fp_postgres psql -U postgres -c \
+docker exec sf_postgres psql -U postgres -c \
   "SELECT service, COUNT(*) FROM (
      SELECT 'production' as service FROM production_db.public.outbox_events WHERE processed_at IS NULL
      UNION ALL

@@ -1,0 +1,197 @@
+=== 9. TESTING AND VALIDATION ===
+
+=== 9.1 TESTING APPROACH ===
+
+The ShopFloor test suite is organised as a three-tier pyramid. At the base, service-level unit and integration tests for each of the four Python microservices execute in isolation using in-memory SQLite databases or mock factories; these tests run without any external infrastructure and validate business logic, schema constraints, and event-publishing behaviour. Above that layer, end-to-end integration tests exercise cross-service workflows against the full Docker Compose stack, asserting that events flow correctly from producer services through RabbitMQ to consumer services and are reflected in downstream API responses. Frontend component tests occupy a parallel track rather than a pyramid tier: they validate React component rendering and accessibility in a jsdom environment using Vitest and are independent of all backend infrastructure.
+
+Each service carries its own pytest suite under its local tests/ directory, enabling independent continuous testing without co-ordinating with sibling services. Asynchronous database interactions are tested with pytest-asyncio and either an in-process SQLite engine or explicit mock factories that satisfy the SQLAlchemy 2 async contract. RabbitMQ publishing calls are patched at the aio-pika channel boundary so that outbox and consumer logic can be exercised without a live broker. The end-to-end suite in tests/test_e2e.py requires all eight Docker Compose services to be healthy before execution and uses plain httpx calls to drive workflows across service boundaries, treating the NGINX gateway as the sole entry point.
+
+=== 9.2 UNIT AND SERVICE TESTS ===
+
+| Service | Test File | Count | Coverage Areas |
+|---|---|---|---|
+| S1 — Production Machine Service | services/production/tests/ | 25 | API endpoint behaviour, Pydantic schema validation, outbox event creation, machine state transition rules |
+| S2 — Quality Inspection Service | services/quality/tests/ | 27 | Inspection batch lifecycle, NC severity and status transitions, disposition constraint enforcement, outbox creation |
+| S3 — Operations Intelligence Service | services/intelligence/tests/ | 10 | OEE formula correctness with parametrised inputs, edge cases, downtime analytics aggregation |
+| S4 — Incident Corrective Action Service | services/incident/tests/ | 10 | Incident state machine transitions, duplicate event idempotency, corrective action status changes |
+
+The Production Machine Service tests cover all five CRUD endpoint groups and verify that invalid payloads are rejected with HTTP 422 responses carrying field-level error detail. Machine state transition tests confirm that the service raises a conflict error when an impossible transition is requested (for example, transitioning a machine that is already in a FAULT state to RUNNING without an intermediate IDLE). Outbox creation tests assert that an OutboxEvent row is written within the same database transaction as the creating entity and that relay failures increment the attempts counter before the status moves to FAILED after three unsuccessful attempts.
+
+The Quality Inspection Service tests give particular attention to the disposition constraint: the test suite asserts that a nonconformance record cannot be transitioned to a DISPOSITIONED status without first passing through UNDER_REVIEW, and that attempting to do so returns HTTP 409. Valid disposition outcomes (USE_AS_IS, REWORK, SCRAP, RETURN_TO_SUPPLIER, CONCESSION) are each exercised to confirm acceptance, while an invalid outcome string is confirmed to produce a 422. The Intelligence Service tests use parametrised pytest fixtures to supply combinations of planned production time, downtime seconds, piece counts, and ideal cycle times, then assert that the OEE engine returns the correct data_quality flag (FULL, PARTIAL, or UNAVAILABLE) alongside the expected numeric values or None. Edge cases explicitly tested include PPT equal to zero, total downtime exceeding PPT (clamped runtime to zero), and Performance clamped to 1.0 when the theoretical throughput exceeds runtime capacity. Incident Service tests walk every permitted state machine arc (OPEN to INVESTIGATING, INVESTIGATING to RESOLVED, RESOLVED to CLOSED) and confirm that illegal jumps are rejected; a dedicated idempotency test publishes the same event_id twice and verifies that only one incident is created.
+
+=== 9.3 END-TO-END TESTS ===
+
+The seven end-to-end tests in tests/test_e2e.py constitute the integration tier of the testing pyramid. They are executed against the live Docker Compose environment and use httpx to issue HTTP requests through the NGINX gateway on port 80, ensuring that routing, service networking, and inter-service event propagation are all validated in a configuration that mirrors production deployment. A health-check fixture asserts that all eight services return HTTP 200 on their /health or /ready endpoints before any workflow test is permitted to proceed, preventing false failures caused by services that have not yet completed their startup sequence.
+
+The workflow tests cover the two principal cross-service paths in the system. The first path exercises machine event submission: a POST to /api/production/machine-events creates a machine state change, the outbox relay publishes the event to RabbitMQ, and the test then polls /api/intelligence/machines/status and /api/incidents until the intelligence snapshot and the auto-created incident are both visible, with configurable retry logic to accommodate asynchronous propagation latency. The second path follows a nonconformance event from quality batch creation through NC record creation, broker publication, and appearance as an incident in the incident service. Together these tests confirm that the transactional outbox, broker topology, consumer idempotency, and downstream persistence are correctly integrated as a whole system.
+
+=== 9.4 FRONTEND TESTS ===
+
+The frontend test suite comprises 14 Vitest tests implemented with @testing-library/react and executed in a jsdom environment. The tests cover five common UI components: StatusBadge, KPICard, ErrorMessage, EmptyState, and LoadingSpinner. StatusBadge tests verify that each recognised status string (OPEN, RESOLVED, CRITICAL, MINOR, and so on) maps to the correct CSS class and that the rendered text matches the expected label. KPICard tests assert that a numeric value, label, and optional unit are all present in the rendered output given valid props. The ErrorMessage and EmptyState tests confirm conditional rendering of their message text and that ARIA roles used for accessibility are present in the DOM. LoadingSpinner tests confirm that the component mounts without throwing and that an accessible label is exposed to screen readers. No end-to-end browser tests exist for the frontend; the suite is intentionally scoped to component-level correctness.
+
+=== 9.5 TEST RESULTS ===
+
+| Test Suite | Framework | Tests | Result | Notes |
+|---|---|---|---|---|
+| S1 — Production Machine Service | pytest-asyncio | 25 | PASS | In-memory SQLite, patched aio-pika |
+| S2 — Quality Inspection Service | pytest-asyncio | 27 | PASS | NC lifecycle and disposition constraints |
+| S3 — Operations Intelligence Service | pytest-asyncio | 10 | PASS | Parametrised OEE formula cases |
+| S4 — Incident Corrective Action Service | pytest-asyncio | 10 | PASS | State machine, idempotency |
+| End-to-End Integration | pytest + httpx | 7 | PASS | Requires all 8 Docker services |
+| Frontend Components | Vitest + @testing-library/react | 14 | PASS | jsdom, no browser required |
+| **Total** | | **93** | **PASS** | |
+
+All 93 tests pass as of the submitted commit 5c930e7.
+
+=== 9.6 TESTING LIMITATIONS ===
+
+Several limitations constrain the coverage and confidence of the current test suite. Service-level unit tests use SQLite in-memory databases rather than PostgreSQL 16, which means that PostgreSQL-specific behaviour such as JSONB queries, SELECT FOR UPDATE SKIP LOCKED semantics, and asyncpg-specific connection handling are not exercised at the unit level. No performance or load tests exist; throughput, latency under concurrent load, and queue saturation behaviour are entirely untested. Mutation testing has not been applied, so the sensitivity of assertions to deliberate code defects is unknown. The frontend test suite contains only component unit tests; there are no integration or end-to-end browser tests using a tool such as Playwright or Cypress, meaning that page-level routing, API integration from the browser, and cross-component interaction flows are not validated automatically. The end-to-end tests require a manual docker compose up before execution, which is not automated into any CI pipeline in the submitted codebase.
+
+
+=== 10. RESULTS AND DISCUSSION ===
+
+The ShopFloor system was successfully implemented in full across all five planned milestones. Four independently deployable microservices were built: the Production Machine Service managing lines, machines, and state transitions; the Quality Inspection Service managing inspection batches and nonconformance records; the Operations Intelligence Service computing OEE and downtime analytics from consumed events; and the Incident Corrective Action Service creating and managing incidents from both machine fault and quality nonconformance triggers. Each service has its own PostgreSQL database schema with Alembic-managed migrations, its own FastAPI application, and its own Docker image. These are integrated by a React 19 single-page application routed through an NGINX gateway, the whole stack runnable with a single docker compose up command. Additionally, 25 Kubernetes manifests support deployment to a Minikube cluster, demonstrating environment portability. A total of 93 automated tests across six suites pass on the submitted commit.
+
+Several technically non-trivial patterns were implemented successfully. The transactional outbox in Services 1 and 2 guarantees at-least-once delivery by writing events within the same database transaction as the originating business entity, eliminating the dual-write problem that would arise from writing to the database and publishing to the broker in separate operations. Consumer idempotency in Services 3 and 4, implemented via the processed_events table with event_id as primary key inserted in the same transaction as the business record, ensures that duplicate deliveries from the broker result in correct at-most-once business-effect semantics. The RabbitMQ topology declaration is fully idempotent — exchanges and queues are declared on every consumer and producer startup, so restart-ordering issues do not corrupt the topology. The OEE engine applies a principled three-tier data quality classification (FULL, PARTIAL, UNAVAILABLE) rather than silently returning zero or omitting records when inputs are incomplete, which is a meaningful improvement over naive implementations.
+
+The implementation surfaced several engineering lessons. Kubernetes DNS resolves service hostnames differently from Docker Compose's internal DNS, which required maintaining two distinct NGINX configuration files (nginx.conf for Docker Compose using container names, and a Kubernetes ConfigMap using Kubernetes Service names). Asyncio integration testing proved more complex than synchronous testing: the pytest-asyncio event loop scope, SQLAlchemy async session lifecycle, and aio-pika connection teardown required careful fixture ordering to avoid intermittent errors. Database-per-service, while architecturally correct and essential for independent schema evolution, adds meaningful operational complexity in a single-node academic deployment: schema migrations must be run per service, connection pool configuration must be managed independently, and observability must be aggregated across four separate databases. Despite these complexities, the resulting system demonstrates the core principles of the Scalable Services course — loose coupling through asynchronous event-driven integration, independent deployability with per-service containers and databases, and horizontal scalability readiness through stateless service design.
+
+
+=== 11. LIMITATIONS ===
+
+1. No authentication or authorisation — all four service APIs and the frontend are publicly accessible to any client that can reach the NGINX gateway; there is no JWT validation, session management, or role-based access control.
+2. Single-replica PostgreSQL — all four logical databases reside in one PostgreSQL container with no streaming replication, standby, or automated failover; a container restart causes full service unavailability.
+3. Single-replica RabbitMQ — the broker is a single node with no mirrored or quorum queues; a broker restart causes message delivery interruption across all four consumer queues.
+4. Services restart-loop on startup — Python services start before PostgreSQL and RabbitMQ are fully ready, causing transient 503 errors until Docker Compose's restart: on-failure policy brings them up successfully; there are no init containers or structured readiness gates.
+5. In-process outbox relay — the background relay task in Services 1 and 2 runs as a Python asyncio task within the same process as the FastAPI application; a service crash halts relay, potentially delaying event delivery until the service is restarted.
+6. No horizontal scaling tested — the Docker Compose and Kubernetes configurations provision exactly one replica per service; the behaviour of multiple relay instances competing for outbox rows has not been validated under concurrent load beyond the correctness argument provided by SELECT FOR UPDATE SKIP LOCKED.
+7. Database co-location — all four service databases are created as separate PostgreSQL databases within the same container and PostgreSQL instance, providing logical but not physical isolation; a single resource contention or storage failure affects all services simultaneously.
+8. No HTTPS — all communication between client, gateway, and services is over plain HTTP; credentials, event payloads, and inspection data are transmitted without transport-layer encryption.
+9. No rate limiting on APIs — the NGINX gateway does not apply request rate limits; a misbehaving client or runaway simulator can generate arbitrary load against any service.
+10. Demo data only — all data is generated through the Simulator page or manual API calls; there is no integration with real industrial hardware, PLC systems, or SCADA data sources.
+11. Manual OEE window selection — OEE is computed over a user-specified time window passed as query parameters; there is no integration with a shift scheduling system to automate window boundaries by shift, day, or week.
+12. No authentication for the RabbitMQ management UI — the management interface on port 15672 is exposed with default credentials in the Docker Compose configuration, which is unsuitable for any deployment beyond a local development environment.
+
+
+=== 12. CONCLUSION AND FUTURE ENHANCEMENTS ===
+
+=== 12.1 CONCLUSION ===
+
+ShopFloor successfully demonstrates the application of scalable services principles within a realistic manufacturing operations domain. The four-microservice architecture — covering production machine management, quality inspection, operations intelligence, and incident corrective action — was implemented end-to-end from database schema through event-driven integration to a full-stack React frontend, with deployment on both Docker Compose and Kubernetes Minikube. The transactional outbox pattern, consumer idempotency, a principled OEE calculation engine, and a structured RabbitMQ topology with per-queue retry and dead-letter handling represent substantive engineering decisions that go beyond surface-level microservice decomposition and address the reliability and correctness challenges inherent in distributed systems at rest and under failure.
+
+The academic value of the exercise lies in the confrontation between theoretical design and practical implementation constraints. Patterns described in the microservices literature — the transactional outbox, database-per-service, event-driven integration — carry well-understood rationales that become viscerally clear only when implementation reveals the specifics: the need for idempotent topology declaration, the DNS difference between Docker Compose and Kubernetes, the asyncio test fixture ordering requirements, and the operational overhead of independent migration management. The 93-test suite, while not exhaustive, establishes a disciplined verification baseline and demonstrates that independently testable services with clearly defined contracts are not merely an architectural preference but a practical enabler of correctness verification. The project serves as a concrete reference implementation of the core Scalable Services syllabus: loose coupling, independent deployability, event-driven integration, and database isolation.
+
+=== 12.2 FUTURE ENHANCEMENTS ===
+
+1. JWT authentication and role-based access control — issue signed tokens at a dedicated authentication service and enforce operator, engineer, and manager roles across all API endpoints, restricting write operations and sensitive analytics to authorised principals.
+2. PostgreSQL streaming replication and RabbitMQ quorum queues — deploy primary-replica PostgreSQL configurations per service and configure RabbitMQ quorum queues to eliminate single points of failure in both the data layer and the message broker.
+3. Separate outbox relay as a sidecar or dedicated microservice — extract the relay task from the FastAPI process into a sidecar container or a standalone relay service, ensuring that relay continues independently of application restarts and enabling relay-specific scaling and monitoring.
+4. HTTPS termination with automated certificate management — configure NGINX to terminate TLS using Let's Encrypt certificates obtained via cert-manager in Kubernetes, eliminating plain-HTTP exposure for all API and frontend traffic.
+5. Horizontal scaling with stateless service replicas — validate and document the stateless design properties that permit multiple replicas of each service, configure Kubernetes HorizontalPodAutoscaler policies, and load-test the system under concurrent replica configurations.
+6. Real-time push notifications via WebSocket or Server-Sent Events — replace the current polling model in the React frontend with a push channel so that dashboard KPIs, incident lists, and OEE metrics update in real time without client-initiated polling intervals.
+7. Shift scheduling integration for automated OEE windows — integrate with a configurable shift schedule so that OEE queries automatically resolve the correct planned production time window for the current or most recent shift without requiring manual time range input.
+8. Threshold-based alerting via email and Slack — emit alerts when OEE falls below a configurable threshold, when a CRITICAL incident has been open beyond a defined SLA duration, or when the dead-letter queue accumulates messages, delivering notifications to operator email addresses or a Slack webhook.
+9. Real hardware integration via an MQTT bridge — introduce an MQTT-to-RabbitMQ bridge service that subscribes to topics published by IoT sensors or PLCs on the shop floor, translating hardware telemetry into the existing EventEnvelope schema and injecting it into the fp.machine.events exchange without modifying any existing service.
+10. CI/CD pipeline with GitHub Actions and automated Minikube deployment — define GitHub Actions workflows that run the full 93-test suite on every push, build and push versioned Docker images to a container registry, and apply updated Kubernetes manifests to a Minikube cluster, establishing a reproducible and auditable deployment pipeline.
+
+
+=== 13. REFERENCES ===
+
+[1] Richardson, C. (2018). *Microservices patterns: With examples in Java*. Manning Publications.
+
+[2] Kleppmann, M. (2017). *Designing data-intensive applications: The big ideas behind reliable, scalable, and maintainable systems*. O'Reilly Media.
+
+[3] Newman, S. (2019). *Monolith to microservices: Evolutionary patterns to transform your monolith*. O'Reilly Media.
+
+[4] Burns, B., Grant, B., Oppenheimer, D., Brewer, E., & Wilkes, J. (2016). Borg, Omega, and Kubernetes. *ACM Queue*, 14(1), 70–93. https://doi.org/10.1145/2898442.2898444
+
+[5] Pivotal Software. (2023). *RabbitMQ documentation: Reliability guide, confirms, and dead letter exchanges*. Retrieved from https://www.rabbitmq.com/docs
+
+[6] Ramírez, S. (2024). *FastAPI documentation*. Retrieved from https://fastapi.tiangolo.com
+
+[7] Python Software Foundation. (2024). *asyncio — Asynchronous I/O: Python 3.12 documentation*. Retrieved from https://docs.python.org/3.12/library/asyncio.html
+
+[8] Docker Inc. (2024). *Docker Compose documentation: Overview and reference*. Retrieved from https://docs.docker.com/compose
+
+[9] The Kubernetes Authors. (2024). *Kubernetes documentation: Concepts, tasks, and reference*. Retrieved from https://kubernetes.io/docs
+
+[10] SEMI International Standards. (2018). *SEMI E10-0816: Specification for definition and measurement of equipment reliability, availability, and maintainability (RAM) and utilization*. SEMI.
+
+[11] Jonsson, P., & Lessard, L. (2016). Overall equipment effectiveness in discrete manufacturing: A review of definitions and measurement approaches. *International Journal of Production Research*, 54(21), 6477–6493.
+
+[12] SQLAlchemy contributors. (2024). *SQLAlchemy 2.0 documentation: Asynchronous I/O (asyncio)*. Retrieved from https://docs.sqlalchemy.org/en/20/orm/extensions/asyncio.html
+
+[13] Brown, A., & Wilson, G. (Eds.). (2012). *The architecture of open source applications, volume II: Structure, scale, and a few more fearless hacks*. Lulu Press.
+
+[14] Garcia-Molina, H., Ullman, J. D., & Widom, J. (2008). *Database systems: The complete book* (2nd ed.). Pearson Prentice Hall.
+
+[15] Hohpe, G., & Woolf, B. (2003). *Enterprise integration patterns: Designing, building, and deploying messaging solutions*. Addison-Wesley Professional.
+
+
+=== APPENDIX A: API ENDPOINT REFERENCE ===
+
+| Service | Method | Path | Description |
+|---|---|---|---|
+| S1 — Production | GET | /api/production/lines | List all production lines |
+| S1 — Production | POST | /api/production/lines | Create a production line |
+| S1 — Production | GET | /api/production/lines/{id} | Retrieve a production line by ID |
+| S1 — Production | PUT | /api/production/lines/{id} | Update a production line |
+| S1 — Production | DELETE | /api/production/lines/{id} | Delete a production line |
+| S1 — Production | GET | /api/production/machines | List all machines |
+| S1 — Production | POST | /api/production/machines | Create a machine |
+| S1 — Production | GET | /api/production/machines/{id} | Retrieve a machine by ID |
+| S1 — Production | PUT | /api/production/machines/{id} | Update a machine |
+| S1 — Production | DELETE | /api/production/machines/{id} | Delete a machine |
+| S1 — Production | POST | /api/production/machine-events | Submit a machine state event |
+| S1 — Production | GET | /api/production/health | Liveness health check |
+| S1 — Production | GET | /api/production/ready | Readiness check (DB + broker) |
+| S2 — Quality | GET | /api/quality/batches | List inspection batches |
+| S2 — Quality | POST | /api/quality/batches | Create an inspection batch |
+| S2 — Quality | GET | /api/quality/batches/{id} | Retrieve a batch by ID |
+| S2 — Quality | PUT | /api/quality/batches/{id} | Update batch metadata |
+| S2 — Quality | POST | /api/quality/batches/{id}/close | Close an inspection batch |
+| S2 — Quality | GET | /api/quality/records | List inspection records |
+| S2 — Quality | POST | /api/quality/records | Create an inspection record |
+| S2 — Quality | GET | /api/quality/nc | List nonconformance records |
+| S2 — Quality | POST | /api/quality/nc | Raise a nonconformance record |
+| S2 — Quality | PUT | /api/quality/nc/{id}/review | Transition NC to UNDER_REVIEW |
+| S2 — Quality | PUT | /api/quality/nc/{id}/disposition | Apply disposition to NC |
+| S3 — Intelligence | GET | /api/intelligence/oee | Compute OEE for a time window (all machines) |
+| S3 — Intelligence | GET | /api/intelligence/oee/{machine_id} | Compute OEE for a specific machine |
+| S3 — Intelligence | GET | /api/intelligence/downtime | Retrieve downtime records and summaries |
+| S3 — Intelligence | GET | /api/intelligence/machines/status | Current status snapshots for all machines |
+| S3 — Intelligence | GET | /api/intelligence/health | Liveness health check |
+| S3 — Intelligence | GET | /api/intelligence/ready | Readiness check |
+| S4 — Incidents | GET | /api/incidents | List all incidents |
+| S4 — Incidents | POST | /api/incidents | Create an incident manually |
+| S4 — Incidents | GET | /api/incidents/{id} | Retrieve an incident by ID |
+| S4 — Incidents | PUT | /api/incidents/{id} | Update incident fields |
+| S4 — Incidents | POST | /api/incidents/{id}/transition | Transition incident lifecycle state |
+| S4 — Incidents | GET | /api/incidents/{id}/actions | List corrective actions for an incident |
+| S4 — Incidents | POST | /api/incidents/{id}/actions | Add a corrective action to an incident |
+| S4 — Incidents | GET | /api/incidents/{id}/history | Retrieve full audit history for an incident |
+
+
+=== APPENDIX B: ENVIRONMENT VARIABLE REFERENCE ===
+
+| Variable | Service | Purpose | Example Value |
+|---|---|---|---|
+| DATABASE_URL | S1 — Production | SQLAlchemy async connection string to production_db | postgresql+asyncpg://production_user:password@fp_postgres:5432/production_db |
+| DATABASE_URL | S2 — Quality | SQLAlchemy async connection string to quality_db | postgresql+asyncpg://quality_user:password@fp_postgres:5432/quality_db |
+| DATABASE_URL | S3 — Intelligence | SQLAlchemy async connection string to intelligence_db | postgresql+asyncpg://intelligence_user:password@fp_postgres:5432/intelligence_db |
+| DATABASE_URL | S4 — Incidents | SQLAlchemy async connection string to incident_db | postgresql+asyncpg://incident_user:password@fp_postgres:5432/incident_db |
+| RABBITMQ_URL | S1 — Production | AMQP connection URL for event publishing | amqp://fpuser:fppassword@fp_rabbitmq:5672/ |
+| RABBITMQ_URL | S2 — Quality | AMQP connection URL for event publishing | amqp://fpuser:fppassword@fp_rabbitmq:5672/ |
+| RABBITMQ_URL | S3 — Intelligence | AMQP connection URL for event consuming | amqp://fpuser:fppassword@fp_rabbitmq:5672/ |
+| RABBITMQ_URL | S4 — Incidents | AMQP connection URL for event consuming | amqp://fpuser:fppassword@fp_rabbitmq:5672/ |
+| PORT | S1 — Production | TCP port the Uvicorn server binds to | 8001 |
+| PORT | S2 — Quality | TCP port the Uvicorn server binds to | 8002 |
+| PORT | S3 — Intelligence | TCP port the Uvicorn server binds to | 8003 |
+| PORT | S4 — Incidents | TCP port the Uvicorn server binds to | 8004 |
+| LOG_LEVEL | All services | Python logging level for structured log output | info |
+| PRODUCTION_SERVICE_URL | S3 — Intelligence | Base URL of the Production Machine Service for enrichment lookups | http://production-service:8001 |
+| POSTGRES_USER | PostgreSQL container | Superuser account for the PostgreSQL instance | fproot |
+| POSTGRES_PASSWORD | PostgreSQL container | Superuser password for the PostgreSQL instance | (set in .env, not committed) |
+| POSTGRES_DB | PostgreSQL container | Default database created on first container start | postgres |
+| RABBITMQ_DEFAULT_USER | RabbitMQ container | Default RabbitMQ admin username | fpuser |
+| RABBITMQ_DEFAULT_PASS | RabbitMQ container | Default RabbitMQ admin password | (set in .env, not committed) |

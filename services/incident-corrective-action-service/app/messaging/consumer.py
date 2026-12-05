@@ -1,8 +1,8 @@
 """RabbitMQ consumer for S4 incident-corrective-action-service.
 
 Consumes from:
-  - fp.incident.downtime  (machine.downtime.started)
-  - fp.incident.nc        (quality.nonconformance.raised)
+  - sf.incident.downtime  (machine.downtime.started)
+  - sf.incident.nc        (quality.nonconformance.raised)
 """
 
 import asyncio
@@ -112,6 +112,6 @@ async def _consumers_inner(session_factory: async_sessionmaker, rabbitmq_url: st
 
         log.info("S4 consumers started")
         await asyncio.gather(
-            _consume_queue(session_factory, channel, "fp.incident.downtime"),
-            _consume_queue(session_factory, channel, "fp.incident.nc"),
+            _consume_queue(session_factory, channel, "sf.incident.downtime"),
+            _consume_queue(session_factory, channel, "sf.incident.nc"),
         )

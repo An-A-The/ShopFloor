@@ -7,6 +7,9 @@ WORKDIR /app
 COPY packages/fp-events /tmp/fp-events
 RUN pip install --no-cache-dir /tmp/fp-events && rm -rf /tmp/fp-events
 
+COPY packages/fp-auth /tmp/fp-auth
+RUN pip install --no-cache-dir /tmp/fp-auth && rm -rf /tmp/fp-auth
+
 COPY services/incident-corrective-action-service/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 

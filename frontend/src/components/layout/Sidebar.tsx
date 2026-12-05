@@ -1,37 +1,50 @@
+import type { ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+import {
+  IconGrid, IconFactory, IconShield, IconBarChart,
+  IconLightning, IconPulse, IconBell, IconTimeline,
+  IconHandover, IconPlay,
+} from '../common/Icons'
 import styles from './Sidebar.module.css'
 
 interface NavItem {
   to: string
-  icon: string
+  icon: ReactNode
   label: string
   exact?: boolean
+  adminOnly?: boolean
 }
 
 const NAV: NavItem[] = [
-  { to: '/', icon: '⬛', label: 'Dashboard', exact: true },
-  { to: '/production', icon: '🏭', label: 'Production' },
-  { to: '/quality', icon: '🔬', label: 'Quality' },
-  { to: '/intelligence', icon: '📊', label: 'Intelligence' },
-  { to: '/incidents', icon: '🚨', label: 'Incidents' },
-  { to: '/simulator', icon: '⚡', label: 'Simulator' },
+  { to: '/dashboard',          icon: <IconGrid />,        label: 'Dashboard',    exact: true },
+  { to: '/production',         icon: <IconFactory />,     label: 'Production' },
+  { to: '/quality',            icon: <IconShield />,      label: 'Quality' },
+  { to: '/intelligence',       icon: <IconBarChart />,    label: 'Intelligence' },
+  { to: '/incidents',          icon: <IconLightning />,   label: 'Incidents' },
+  { to: '/live',               icon: <IconPulse />,       label: 'Live' },
+  { to: '/alerts',             icon: <IconBell />,        label: 'Alerts',       adminOnly: true },
+  { to: '/timeline',           icon: <IconTimeline />,    label: 'Timeline' },
+  { to: '/handover',           icon: <IconHandover />,    label: 'Handover' },
+  { to: '/simulator',          icon: <IconPlay />,        label: 'Simulator' },
 ]
 
 export default function Sidebar() {
   const location = useLocation()
+  const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
+
+  const visibleNav = NAV.filter(item => !item.adminOnly || isAdmin)
 
   return (
     <aside className={styles.sidebar}>
-      {/* Product name */}
       <div className={styles.brand}>
-        <span className={styles.brandIcon}>FP</span>
-        <span className={styles.brandName}>FactoryPulse</span>
+        <span className={styles.brandIcon}>SF</span>
+        <span className={styles.brandName}>Shop Floor</span>
       </div>
 
-      <div className={styles.divider} />
-
       <nav className={styles.nav}>
-        {NAV.map(item => {
+        {visibleNav.map(item => {
           const isActive = item.exact
             ? location.pathname === item.to
             : location.pathname.startsWith(item.to)
@@ -44,7 +57,6 @@ export default function Sidebar() {
             >
               <span className={styles.navIcon}>{item.icon}</span>
               <span className={styles.navLabel}>{item.label}</span>
-              {isActive && <span className={styles.activeIndicator} />}
             </NavLink>
           )
         })}

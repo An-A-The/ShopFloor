@@ -6,6 +6,7 @@ import LoadingSpinner from '../../components/common/LoadingSpinner'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import StatusBadge from '../../components/common/StatusBadge'
 import KPICard from '../../components/common/KPICard'
+import { IconLightning, IconSearch, IconWarning, IconGrid } from '../../components/common/Icons'
 import { usePolling } from '../../hooks/useApi'
 import { incidentsApi } from '../../api/incidents'
 import type { Incident } from '../../types'
@@ -39,10 +40,10 @@ export default function IncidentList() {
 
   const columns = [
     { key: 'title', header: 'Title', render: (i: Incident) => (
-      <span style={{ fontWeight: 600, color: 'var(--fp-blue-600)', cursor: 'pointer' }}>{i.title}</span>
+      <span style={{ fontWeight: 600, color: 'var(--sf-blue-600)', cursor: 'pointer' }}>{i.title}</span>
     )},
     { key: 'incident_type', header: 'Type', render: (i: Incident) => (
-      <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--fp-text-secondary)' }}>{i.incident_type}</span>
+      <span style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--sf-text-secondary)' }}>{i.incident_type}</span>
     )},
     { key: 'severity', header: 'Severity', render: (i: Incident) => (
       <StatusBadge value={i.severity} variant="incseverity" />
@@ -51,7 +52,7 @@ export default function IncidentList() {
       <StatusBadge value={i.status} variant="incident" />
     )},
     { key: 'assigned_to', header: 'Assigned', render: (i: Incident) => (
-      <span style={{ color: 'var(--fp-text-secondary)' }}>{i.assigned_to ?? '—'}</span>
+      <span style={{ color: 'var(--sf-text-secondary)' }}>{i.assigned_to ?? '—'}</span>
     )},
     { key: 'opened_at', header: 'Opened', render: (i: Incident) => (
       <span>{new Date(i.opened_at).toLocaleString()}</span>
@@ -66,17 +67,17 @@ export default function IncidentList() {
       />
 
       <div className={styles.kpiRow}>
-        <KPICard label="Open" value={openCount} icon="🚨" color={openCount > 0 ? 'red' : 'green'} />
-        <KPICard label="Investigating" value={investigatingCount} icon="🔍" color={investigatingCount > 0 ? 'yellow' : 'green'} />
-        <KPICard label="Critical" value={criticalCount} icon="⚠️" color={criticalCount > 0 ? 'red' : 'default'} />
-        <KPICard label="Total" value={all.length} icon="📋" />
+        <KPICard label="Open" value={openCount} icon={<IconLightning />} color={openCount > 0 ? 'red' : 'green'} />
+        <KPICard label="Investigating" value={investigatingCount} icon={<IconSearch />} color={investigatingCount > 0 ? 'yellow' : 'green'} />
+        <KPICard label="Critical" value={criticalCount} icon={<IconWarning />} color={criticalCount > 0 ? 'red' : 'default'} />
+        <KPICard label="Total" value={all.length} icon={<IconGrid />} />
       </div>
 
       <div className={styles.filterRow}>
         {STATUS_FILTERS.map(f => (
           <button
             key={f.value}
-            className={`fp-btn ${statusFilter === f.value ? styles.activeFilter : ''}`}
+            className={`sf-btn ${statusFilter === f.value ? styles.activeFilter : ''}`}
             onClick={() => setStatusFilter(f.value)}
           >
             {f.label}
@@ -84,7 +85,7 @@ export default function IncidentList() {
         ))}
       </div>
 
-      <div className="fp-card" style={{ padding: 0 }}>
+      <div className="sf-card" style={{ padding: 0 }}>
         <DataTable
           columns={columns}
           rows={all}

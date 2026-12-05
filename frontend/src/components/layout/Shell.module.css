@@ -15,5 +15,6 @@
 .content {
   flex: 1;
   overflow-y: auto;
-  background: var(--fp-bg);
+  background: var(--sf-bg);
+  padding: 24px;
 }

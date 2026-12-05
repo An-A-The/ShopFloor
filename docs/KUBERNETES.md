@@ -1,6 +1,6 @@
-# Kubernetes Deployment Guide — FactoryPulse
+# Kubernetes Deployment Guide — Shop Floor
 
-This guide covers deploying the FactoryPulse platform to a local Kubernetes cluster using Minikube. It is written for academic submission and targets a single-node development environment.
+This guide covers deploying the Shop Floor platform to a local Kubernetes cluster using Minikube. It is written for academic submission and targets a single-node development environment.
 
 ---
 
@@ -322,7 +322,7 @@ kubectl logs postgres-0 -n factorypulse
 
 ## 11. Cleanup
 
-Remove all FactoryPulse resources from the cluster:
+Remove all Shop Floor resources from the cluster:
 
 ```bash
 kubectl delete namespace factorypulse

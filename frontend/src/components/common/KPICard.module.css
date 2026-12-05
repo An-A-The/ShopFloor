@@ -1,65 +1,54 @@
 .card {
-  background: var(--fp-surface);
-  border: 1px solid var(--fp-border);
-  border-radius: var(--fp-radius);
-  padding: 16px 20px;
+  background: var(--sf-surface);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-lg);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.1s;
+}
+
+.clickable { cursor: pointer; }
+.clickable:hover { border-color: #3d3d48; }
+
+.top {
   display: flex;
   align-items: flex-start;
-  gap: 14px;
-  box-shadow: var(--fp-shadow);
-  border-top: 3px solid transparent;
-  transition: box-shadow 0.15s;
+  justify-content: space-between;
 }
-.card:hover { box-shadow: var(--fp-shadow-md); }
-.clickable { cursor: pointer; }
-
-/* size variants */
-.sm { padding: 12px 14px; }
-.lg { padding: 20px 24px; }
-
-/* color variants */
-.green { border-top-color: var(--fp-green); }
-.yellow { border-top-color: var(--fp-yellow); }
-.red { border-top-color: var(--fp-red); }
-.blue { border-top-color: var(--fp-blue); }
-.default { border-top-color: var(--fp-blue-600); }
 
 .icon {
-  font-size: 24px;
-  line-height: 1;
-  opacity: 0.7;
+  color: var(--sf-text-muted);
   margin-top: 2px;
+  flex-shrink: 0;
 }
 
-.body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.value {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--sf-text-primary);
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sm .value { font-size: 24px; }
+.lg .value { font-size: 40px; }
 
 .label {
   font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--fp-text-secondary);
-}
-
-.valueRow { display: flex; align-items: baseline; gap: 4px; }
-
-.value {
-  font-size: 28px;
-  font-weight: 700;
-  color: var(--fp-text-primary);
-  line-height: 1.1;
-}
-.sm .value { font-size: 20px; }
-.lg .value { font-size: 36px; }
-
-.unit {
-  font-size: 14px;
-  color: var(--fp-text-secondary);
   font-weight: 500;
+  color: var(--sf-text-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-.sub {
-  font-size: 12px;
-  color: var(--fp-text-muted);
-  margin-top: 4px;
-}
+.sub  { font-size: 11px; color: var(--sf-text-muted); }
+.unit { font-size: 14px; color: var(--sf-text-secondary); font-weight: 400; }
+
+/* Color: only the value number changes color */
+.red    .value { color: #ef4444; }
+.yellow .value { color: #f59e0b; }
+.green  .value { color: #22c55e; }
+.blue   .value { color: #60a5fa; }

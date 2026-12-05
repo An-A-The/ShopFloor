@@ -79,10 +79,10 @@ export default function BatchDetail() {
           <>
             {batch?.status === 'OPEN' && (
               <>
-                <button className="fp-btn fp-btn-primary" onClick={() => setAddingResult(true)}>
+                <button className="sf-btn fp-btn-primary" onClick={() => setAddingResult(true)}>
                   + Add Result
                 </button>
-                <button className="fp-btn" onClick={handleClose} disabled={submitting}>
+                <button className="sf-btn" onClick={handleClose} disabled={submitting}>
                   Close Batch
                 </button>
               </>
@@ -92,7 +92,7 @@ export default function BatchDetail() {
       />
 
       {batch && (
-        <div className="fp-card" style={{ marginBottom: 16 }}>
+        <div className="sf-card" style={{ marginBottom: 16 }}>
           <div style={{ display: 'flex', gap: 32, flexWrap: 'wrap' }}>
             {[
               { label: 'Work Order', value: batch.work_order_id },
@@ -102,16 +102,16 @@ export default function BatchDetail() {
               { label: 'Total NCs', value: batch.total_nonconforming ?? 0 },
             ].map(({ label, value }) => (
               <div key={label} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span style={{ fontSize: 11, color: 'var(--fp-text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{label}</span>
-                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--fp-text-primary)' }}>{value}</span>
+                <span style={{ fontSize: 11, color: 'var(--sf-text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{label}</span>
+                <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--sf-text-primary)' }}>{value}</span>
               </div>
             ))}
           </div>
         </div>
       )}
 
-      <div className="fp-card" style={{ padding: 0 }}>
-        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--fp-border)', fontWeight: 600, fontSize: 13 }}>
+      <div className="sf-card" style={{ padding: 0 }}>
+        <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--sf-border)', fontWeight: 600, fontSize: 13 }}>
           Inspection Records
         </div>
         <DataTable
@@ -125,8 +125,8 @@ export default function BatchDetail() {
       <Modal open={addingResult} onClose={() => setAddingResult(false)} title="Add Inspection Result"
         footer={
           <>
-            <button className="fp-btn" onClick={() => setAddingResult(false)}>Cancel</button>
-            <button className="fp-btn fp-btn-primary" form="result-form" type="submit" disabled={submitting}>
+            <button className="sf-btn" onClick={() => setAddingResult(false)}>Cancel</button>
+            <button className="sf-btn fp-btn-primary" form="result-form" type="submit" disabled={submitting}>
               {submitting ? 'Submitting…' : 'Submit'}
             </button>
           </>
@@ -135,15 +135,15 @@ export default function BatchDetail() {
         <form id="result-form" onSubmit={handleSubmitResult} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Total Inspected *
-            <input className="fp-input" type="number" required value={form.inspected_quantity} onChange={e => setForm(f => ({ ...f, inspected_quantity: e.target.value }))} />
+            <input className="sf-input" type="number" required value={form.inspected_quantity} onChange={e => setForm(f => ({ ...f, inspected_quantity: e.target.value }))} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Conforming *
-            <input className="fp-input" type="number" required value={form.conforming_quantity} onChange={e => setForm(f => ({ ...f, conforming_quantity: e.target.value }))} />
+            <input className="sf-input" type="number" required value={form.conforming_quantity} onChange={e => setForm(f => ({ ...f, conforming_quantity: e.target.value }))} />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
             Operator ID
-            <input className="fp-input" value={form.operator_id} onChange={e => setForm(f => ({ ...f, operator_id: e.target.value }))} />
+            <input className="sf-input" value={form.operator_id} onChange={e => setForm(f => ({ ...f, operator_id: e.target.value }))} />
           </label>
         </form>
       </Modal>

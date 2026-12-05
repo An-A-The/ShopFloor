@@ -4,7 +4,7 @@ services:
   # ============================================================
   postgres:
     image: postgres:16-alpine
-    container_name: fp_postgres
+    container_name: sf_postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
@@ -14,6 +14,8 @@ services:
       QUALITY_DB_PASSWORD: ${QUALITY_DB_PASSWORD:-quality_pass}
       INTELLIGENCE_DB_PASSWORD: ${INTELLIGENCE_DB_PASSWORD:-intel_pass}
       INCIDENT_DB_PASSWORD: ${INCIDENT_DB_PASSWORD:-incident_pass}
+      ALERT_DB_PASSWORD: ${ALERT_DB_PASSWORD:-alert_pass}
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:-auth_pass}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./scripts/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
@@ -31,13 +33,14 @@ services:
   # ============================================================
   rabbitmq:
     image: rabbitmq:3.13-management-alpine
-    container_name: fp_rabbitmq
+    container_name: sf_rabbitmq
     restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-fp_rabbit}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-fp_rabbit_pass}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-sf_rabbit}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-sf_rabbit_pass}
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
+      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -49,25 +52,51 @@ services:
       start_period: 30s
 
   # ============================================================
+  # Infrastructure: Redis (rate limiting + caching)
+  # ============================================================
+  redis:
+    image: redis:7.4-alpine
+    container_name: sf_redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --save ""
+      --appendonly no
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ============================================================
   # Application: Production & Machine Event Service (S1)
   # ============================================================
   production-service:
     build:
       context: .
       dockerfile: services/production-machine-service/Dockerfile
-    container_name: fp_production
     restart: unless-stopped
     environment:
       PORT: "8001"
+      GRPC_PORT: "50051"
       DATABASE_URL: postgresql+asyncpg://production_user:${PRODUCTION_DB_PASSWORD:-prod_pass}@postgres:5432/production_db
-      RABBITMQ_URL: amqp://${RABBITMQ_USER:-fp_rabbit}:${RABBITMQ_PASSWORD:-fp_rabbit_pass}@rabbitmq:5672/
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-sf_rabbit}:${RABBITMQ_PASSWORD:-sf_rabbit_pass}@rabbitmq:5672/
+      REDIS_URL: redis://redis:6379/0
       LOG_LEVEL: INFO
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-changeme-set-in-production}
+      JWT_ALGORITHM: HS256
     ports:
       - "8001:8001"
     depends_on:
       postgres:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8001/health || exit 1"]
@@ -83,13 +112,15 @@ services:
     build:
       context: .
       dockerfile: services/quality-inspection-service/Dockerfile
-    container_name: fp_quality
     restart: unless-stopped
     environment:
       PORT: "8002"
       DATABASE_URL: postgresql+asyncpg://quality_user:${QUALITY_DB_PASSWORD:-quality_pass}@postgres:5432/quality_db
-      RABBITMQ_URL: amqp://${RABBITMQ_USER:-fp_rabbit}:${RABBITMQ_PASSWORD:-fp_rabbit_pass}@rabbitmq:5672/
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-sf_rabbit}:${RABBITMQ_PASSWORD:-sf_rabbit_pass}@rabbitmq:5672/
+      REDIS_URL: redis://redis:6379/0
       LOG_LEVEL: INFO
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-changeme-set-in-production}
+      JWT_ALGORITHM: HS256
     ports:
       - "8002:8002"
     depends_on:
@@ -111,20 +142,27 @@ services:
     build:
       context: .
       dockerfile: services/operations-intelligence-service/Dockerfile
-    container_name: fp_intelligence
     restart: unless-stopped
     environment:
       PORT: "8003"
       DATABASE_URL: postgresql+asyncpg://intelligence_user:${INTELLIGENCE_DB_PASSWORD:-intel_pass}@postgres:5432/intelligence_db
-      RABBITMQ_URL: amqp://${RABBITMQ_USER:-fp_rabbit}:${RABBITMQ_PASSWORD:-fp_rabbit_pass}@rabbitmq:5672/
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-sf_rabbit}:${RABBITMQ_PASSWORD:-sf_rabbit_pass}@rabbitmq:5672/
       PRODUCTION_SERVICE_URL: http://production-service:8001
+      PRODUCTION_SERVICE_GRPC_URL: production-service:50051
+      REDIS_URL: redis://redis:6379/0
       LOG_LEVEL: INFO
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-changeme-set-in-production}
+      JWT_ALGORITHM: HS256
     ports:
       - "8003:8003"
     depends_on:
       postgres:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      production-service:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -sf http://localhost:8003/health || exit 1"]
@@ -140,13 +178,15 @@ services:
     build:
       context: .
       dockerfile: services/incident-corrective-action-service/Dockerfile
-    container_name: fp_incident
     restart: unless-stopped
     environment:
       PORT: "8004"
       DATABASE_URL: postgresql+asyncpg://incident_user:${INCIDENT_DB_PASSWORD:-incident_pass}@postgres:5432/incident_db
-      RABBITMQ_URL: amqp://${RABBITMQ_USER:-fp_rabbit}:${RABBITMQ_PASSWORD:-fp_rabbit_pass}@rabbitmq:5672/
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-sf_rabbit}:${RABBITMQ_PASSWORD:-sf_rabbit_pass}@rabbitmq:5672/
+      REDIS_URL: redis://redis:6379/0
       LOG_LEVEL: INFO
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-changeme-set-in-production}
+      JWT_ALGORITHM: HS256
     ports:
       - "8004:8004"
     depends_on:
@@ -162,13 +202,112 @@ services:
       start_period: 30s
 
   # ============================================================
+  # Application: Alert & Notification Service (S5)
+  # ============================================================
+  alert-service:
+    build:
+      context: .
+      dockerfile: services/alert-notification-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "8005"
+      DATABASE_URL: postgresql+asyncpg://alert_user:${ALERT_DB_PASSWORD:-alert_pass}@postgres:5432/alerts_db
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-sf_rabbit}:${RABBITMQ_PASSWORD:-sf_rabbit_pass}@rabbitmq:5672/
+      REDIS_URL: redis://redis:6379/0
+      LOG_LEVEL: INFO
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-changeme-set-in-production}
+      JWT_ALGORITHM: HS256
+    ports:
+      - "8005:8005"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8005/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ============================================================
+  # Application: Auth Service (S6)
+  # ============================================================
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    restart: unless-stopped
+    environment:
+      PORT: "8006"
+      DATABASE_URL: postgresql+asyncpg://auth_user:${AUTH_DB_PASSWORD:-auth_pass}@postgres:5432/auth_db
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-changeme-set-in-production}
+      JWT_ALGORITHM: HS256
+      JWT_EXPIRE_MINUTES: "30"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@gmail.com}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      LOG_LEVEL: INFO
+    ports:
+      - "8006:8006"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8006/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ============================================================
+  # Observability: Prometheus
+  # ============================================================
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    container_name: sf_prometheus
+    restart: unless-stopped
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - production-service
+      - quality-service
+      - intelligence-service
+      - incident-service
+      - alert-service
+      - auth-service
+
+  # ============================================================
+  # Observability: Grafana
+  # ============================================================
+  grafana:
+    image: grafana/grafana:11.3.0
+    container_name: sf_grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+
+  # ============================================================
   # Frontend: React SPA served by NGINX
   # ============================================================
   frontend:
     build:
       context: .
       dockerfile: frontend/Dockerfile
-    container_name: fp_frontend
+    container_name: sf_frontend
     restart: unless-stopped
 
   # ============================================================
@@ -176,7 +315,7 @@ services:
   # ============================================================
   gateway:
     image: nginx:1.27-alpine
-    container_name: fp_gateway
+    container_name: sf_gateway
     restart: unless-stopped
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
@@ -187,8 +326,11 @@ services:
       - quality-service
       - intelligence-service
       - incident-service
+      - alert-service
+      - auth-service
       - frontend
 
 volumes:
   postgres_data:
   rabbitmq_data:
+  grafana_data:

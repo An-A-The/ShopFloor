@@ -1,21 +1,66 @@
 .topbar {
-  height: var(--fp-topbar-height);
-  background: var(--fp-surface);
-  border-bottom: 1px solid var(--fp-border);
+  height: var(--sf-topbar-height);
+  background: var(--sf-sidebar-bg);
+  border-bottom: 1px solid var(--sf-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 24px;
+  padding: 0 20px;
   flex-shrink: 0;
 }
 
 .title {
-  font-size: 15px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--sf-text-muted);
+  letter-spacing: 0;
+}
+
+.right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.userInfo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.userEmail {
+  font-size: 12px;
+  color: var(--sf-text-muted);
+}
+
+.userRole {
+  font-size: 10px;
   font-weight: 600;
-  color: var(--fp-text-primary);
+  color: var(--sf-text-primary);
+  background: var(--sf-elevated);
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border: 1px solid var(--sf-border);
+}
+
+.logoutBtn {
+  background: transparent;
+  border: 1px solid var(--sf-border);
+  color: var(--sf-text-muted);
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: var(--sf-radius);
+  cursor: pointer;
+  transition: border-color 0.1s, color 0.1s;
+}
+.logoutBtn:hover {
+  border-color: var(--sf-text-muted);
+  color: var(--sf-text-secondary);
 }
 
 .time {
-  font-size: 12px;
-  color: var(--fp-text-muted);
+  font-size: 11px;
+  color: var(--sf-text-muted);
 }

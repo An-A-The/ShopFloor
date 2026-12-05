@@ -14,3 +14,7 @@ spec:
       port: 8001
       targetPort: 8001
       protocol: TCP
+    - name: grpc
+      port: 50051
+      targetPort: 50051
+      protocol: TCP

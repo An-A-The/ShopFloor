@@ -21,19 +21,19 @@ function GaugeRing({ value, color, label, pct }: { value: string; color: string;
           >
             <RadialBar dataKey="value" cornerRadius={4} isAnimationActive={false}>
               <Cell fill={color} />
-              <Cell fill="var(--fp-border)" />
+              <Cell fill="var(--sf-border)" />
             </RadialBar>
           </RadialBarChart>
         </ResponsiveContainer>
         <div style={{
           position: 'absolute', inset: 0,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 11, fontWeight: 700, color: 'var(--fp-text-primary)'
+          fontSize: 11, fontWeight: 700, color: 'var(--sf-text-primary)'
         }}>
           {value}
         </div>
       </div>
-      <span style={{ fontSize: 10, color: 'var(--fp-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+      <span style={{ fontSize: 10, color: 'var(--sf-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
         {label}
       </span>
     </div>
@@ -49,7 +49,7 @@ function fmt(v: number | null | undefined): string {
 
 export default function OEEGauge({ result }: OEEGaugeProps) {
   const oeePct = pct(result.oee)
-  const oeeColor = oeePct >= 85 ? 'var(--fp-green)' : oeePct >= 65 ? 'var(--fp-yellow)' : 'var(--fp-red)'
+  const oeeColor = oeePct >= 85 ? 'var(--sf-green)' : oeePct >= 65 ? 'var(--sf-yellow)' : 'var(--sf-red)'
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
@@ -66,7 +66,7 @@ export default function OEEGauge({ result }: OEEGaugeProps) {
             >
               <RadialBar dataKey="value" cornerRadius={6} isAnimationActive={false}>
                 <Cell fill={oeeColor} />
-                <Cell fill="var(--fp-border)" />
+                <Cell fill="var(--sf-border)" />
               </RadialBar>
             </RadialBarChart>
           </ResponsiveContainer>
@@ -75,13 +75,13 @@ export default function OEEGauge({ result }: OEEGaugeProps) {
             display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           }}>
             <span style={{ fontSize: 20, fontWeight: 800, color: oeeColor }}>{fmt(result.oee)}</span>
-            <span style={{ fontSize: 9, color: 'var(--fp-text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>OEE</span>
+            <span style={{ fontSize: 9, color: 'var(--sf-text-muted)', textTransform: 'uppercase', letterSpacing: 1 }}>OEE</span>
           </div>
         </div>
         <span style={{
           fontSize: 10, fontWeight: 600,
-          color: result.data_quality === 'FULL' ? 'var(--fp-green)' :
-                 result.data_quality === 'PARTIAL' ? 'var(--fp-yellow)' : 'var(--fp-text-muted)',
+          color: result.data_quality === 'FULL' ? 'var(--sf-green)' :
+                 result.data_quality === 'PARTIAL' ? 'var(--sf-yellow)' : 'var(--sf-text-muted)',
           textTransform: 'uppercase', letterSpacing: 0.5
         }}>
           {result.data_quality}
@@ -91,11 +91,11 @@ export default function OEEGauge({ result }: OEEGaugeProps) {
       {/* Component rings */}
       <div style={{ display: 'flex', gap: 16 }}>
         <GaugeRing value={fmt(result.availability)} pct={pct(result.availability)}
-          color="var(--fp-blue-600)" label="Avail." />
+          color="var(--sf-blue-600)" label="Avail." />
         <GaugeRing value={fmt(result.performance)} pct={pct(result.performance)}
-          color="var(--fp-green)" label="Perf." />
+          color="var(--sf-green)" label="Perf." />
         <GaugeRing value={fmt(result.quality)} pct={pct(result.quality)}
-          color="var(--fp-yellow)" label="Qual." />
+          color="var(--sf-yellow)" label="Qual." />
       </div>
     </div>
   )

@@ -1,6 +1,6 @@
-# FactoryPulse — Technical Walkthrough
+# Shop Floor — Technical Walkthrough
 
-This document is a deep-dive reference for the FactoryPulse codebase. It covers every service's internals, database schemas, messaging topology, and step-by-step traces of the three primary workflows. All file paths are repository-relative unless marked absolute.
+This document is a deep-dive reference for the Shop Floor codebase. It covers every service's internals, database schemas, messaging topology, and step-by-step traces of the three primary workflows. All file paths are repository-relative unless marked absolute.
 
 ---
 
@@ -23,7 +23,7 @@ This document is a deep-dive reference for the FactoryPulse codebase. It covers 
 ## 1. Repository Structure
 
 ```
-ShopFloor/
+Shop Floor/
 ├── .env.example                        # template for required env vars
 ├── .gitignore
 ├── README.md
@@ -933,15 +933,15 @@ The `outbox_events` table stores the full message envelope as JSONB in the `payl
 
 | Container | Host Port | Container Port | Purpose |
 |---|---|---|---|
-| `fp_postgres` | 5432 | 5432 | PostgreSQL |
-| `fp_rabbitmq` | 5672 | 5672 | AMQP |
-| `fp_rabbitmq` | 15672 | 15672 | RabbitMQ management UI |
-| `fp_production` | 8001 | 8001 | S1 API |
-| `fp_quality` | 8002 | 8002 | S2 API |
-| `fp_intelligence` | 8003 | 8003 | S3 API |
-| `fp_incident` | 8004 | 8004 | S4 API |
-| `fp_gateway` | 80 | 80 | NGINX reverse proxy |
-| `fp_frontend` | (none) | 3000 | Served through gateway only |
+| `sf_postgres` | 5432 | 5432 | PostgreSQL |
+| `sf_rabbitmq` | 5672 | 5672 | AMQP |
+| `sf_rabbitmq` | 15672 | 15672 | RabbitMQ management UI |
+| `sf_production` | 8001 | 8001 | S1 API |
+| `sf_quality` | 8002 | 8002 | S2 API |
+| `sf_intelligence` | 8003 | 8003 | S3 API |
+| `sf_incident` | 8004 | 8004 | S4 API |
+| `sf_gateway` | 80 | 80 | NGINX reverse proxy |
+| `sf_frontend` | (none) | 3000 | Served through gateway only |
 
 ### Healthchecks
 
@@ -960,8 +960,8 @@ All four application services declare `depends_on: postgres: condition: service_
 
 | Volume | Mounted in | Path |
 |---|---|---|
-| `postgres_data` | `fp_postgres` | `/var/lib/postgresql/data` |
-| `rabbitmq_data` | `fp_rabbitmq` | `/var/lib/rabbitmq` |
+| `postgres_data` | `sf_postgres` | `/var/lib/postgresql/data` |
+| `rabbitmq_data` | `sf_rabbitmq` | `/var/lib/rabbitmq` |
 
 ### Dev Overrides (`docker-compose.override.yml`)
 

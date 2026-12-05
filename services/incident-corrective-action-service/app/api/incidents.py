@@ -17,8 +17,12 @@ from app.models.incident import (
     INCIDENT_SEVERITIES,
     CA_STATUSES,
 )
+from fp_auth.jwt import require_scope
 
 router = APIRouter(prefix="/incidents", tags=["Incidents"])
+
+_read = Depends(require_scope("incidents:read"))
+_write = Depends(require_scope("incidents:write"))
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
@@ -133,6 +137,7 @@ async def list_incidents(
     line_id: uuid.UUID | None = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    _: object = _read,
     db: AsyncSession = Depends(get_db),
 ) -> IncidentListResponse:
     from sqlalchemy import func
@@ -164,6 +169,7 @@ async def list_incidents(
 @router.get("/{incident_id}", response_model=IncidentResponse, summary="Get incident by ID")
 async def get_incident(
     incident_id: uuid.UUID,
+    _: object = _read,
     db: AsyncSession = Depends(get_db),
 ) -> IncidentResponse:
     incident = await db.get(Incident, incident_id)
@@ -180,6 +186,7 @@ async def get_incident(
 async def transition_incident(
     incident_id: uuid.UUID,
     body: TransitionRequest,
+    _: object = _write,
     db: AsyncSession = Depends(get_db),
 ) -> IncidentResponse:
     incident = await db.get(Incident, incident_id)
@@ -220,6 +227,7 @@ async def transition_incident(
 async def assign_incident(
     incident_id: uuid.UUID,
     body: AssignRequest,
+    _: object = _write,
     db: AsyncSession = Depends(get_db),
 ) -> IncidentResponse:
     incident = await db.get(Incident, incident_id)
@@ -244,6 +252,7 @@ async def assign_incident(
 )
 async def list_corrective_actions(
     incident_id: uuid.UUID,
+    _: object = _read,
     db: AsyncSession = Depends(get_db),
 ) -> list[CorrectiveActionResponse]:
     incident = await db.get(Incident, incident_id)
@@ -264,6 +273,7 @@ async def list_corrective_actions(
 async def create_corrective_action(
     incident_id: uuid.UUID,
     body: CorrectiveActionCreate,
+    _: object = _write,
     db: AsyncSession = Depends(get_db),
 ) -> CorrectiveActionResponse:
     incident = await db.get(Incident, incident_id)
@@ -299,6 +309,7 @@ async def complete_corrective_action(
     incident_id: uuid.UUID,
     ca_id: uuid.UUID,
     body: CompleteCARequest,
+    _: object = _write,
     db: AsyncSession = Depends(get_db),
 ) -> CorrectiveActionResponse:
     ca = await db.get(CorrectiveAction, ca_id)
@@ -327,6 +338,7 @@ async def complete_corrective_action(
 )
 async def get_audit_history(
     incident_id: uuid.UUID,
+    _: object = _read,
     db: AsyncSession = Depends(get_db),
 ) -> list[AuditHistoryResponse]:
     incident = await db.get(Incident, incident_id)

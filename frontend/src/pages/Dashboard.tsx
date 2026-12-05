@@ -5,6 +5,7 @@ import PageHeader from '../components/common/PageHeader'
 import LoadingSpinner from '../components/common/LoadingSpinner'
 import ErrorMessage from '../components/common/ErrorMessage'
 import StatusBadge from '../components/common/StatusBadge'
+import { IconFactory, IconLightning, IconSearch, IconWarning } from '../components/common/Icons'
 import { productionApi } from '../api/production'
 import { incidentsApi } from '../api/incidents'
 import type { ProductionLine, Incident } from '../types'
@@ -19,14 +20,8 @@ export default function Dashboard() {
 
   useEffect(() => {
     setLoading(true)
-    Promise.all([
-      productionApi.listLines(),
-      incidentsApi.list({ page_size: 5 }),
-    ])
-      .then(([l, i]) => {
-        setLines(l)
-        setIncidents(i)
-      })
+    Promise.all([productionApi.listLines(), incidentsApi.list({ page_size: 5 })])
+      .then(([l, i]) => { setLines(l); setIncidents(i) })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false))
   }, [])
@@ -34,102 +29,80 @@ export default function Dashboard() {
   if (loading) return <LoadingSpinner />
   if (error) return <ErrorMessage message={error} onRetry={() => window.location.reload()} />
 
-  const openCount = incidents.filter(i => i.status === 'OPEN').length
+  const openCount        = incidents.filter(i => i.status === 'OPEN').length
   const investigatingCount = incidents.filter(i => i.status === 'INVESTIGATING').length
-  const criticalCount = incidents.filter(i => i.severity === 'CRITICAL').length
+  const criticalCount    = incidents.filter(i => i.severity === 'CRITICAL').length
+  const namedLines       = lines.filter(l => !l.name.startsWith('E2E-'))
 
   return (
     <div>
       <PageHeader title="Plant Overview" subtitle="Real-time manufacturing operations summary" />
 
       <div className={styles.kpiRow}>
-        <KPICard label="Production Lines" value={lines.length} icon="🏭"
+        <KPICard label="Production Lines"  value={namedLines.length} icon={<IconFactory />}
           onClick={() => navigate('/production')} />
-        <KPICard label="Open Incidents" value={openCount} icon="🚨"
-          color={openCount > 0 ? 'red' : 'green'}
+        <KPICard label="Open Incidents"    value={openCount}         icon={<IconLightning />}
+          color={openCount > 0 ? 'red' : 'default'}
           onClick={() => navigate('/incidents')} />
-        <KPICard label="Investigating" value={investigatingCount} icon="🔍"
-          color={investigatingCount > 0 ? 'yellow' : 'green'}
+        <KPICard label="Investigating"     value={investigatingCount} icon={<IconSearch />}
+          color={investigatingCount > 0 ? 'yellow' : 'default'}
           onClick={() => navigate('/incidents')} />
-        <KPICard label="Critical" value={criticalCount} icon="⚠️"
+        <KPICard label="Critical"          value={criticalCount}     icon={<IconWarning />}
           color={criticalCount > 0 ? 'red' : 'default'}
           onClick={() => navigate('/incidents')} />
       </div>
 
       <div className={styles.grid}>
-        <section className="fp-card">
-          <h2 className={styles.sectionTitle}>Production Lines</h2>
-          {lines.length === 0 ? (
-            <p style={{ color: 'var(--fp-text-muted)', fontSize: 13 }}>No production lines configured.</p>
-          ) : (
-            <ul className={styles.lineList}>
-              {lines.map(line => (
-                <li
-                  key={line.id}
-                  className={styles.lineItem}
-                  onClick={() => navigate(`/production/lines/${line.id}`)}
-                >
+        {/* Production lines panel */}
+        <div className={styles.panel}>
+          <div className={styles.panelHead}>
+            <span className={styles.panelTitle}>Production Lines</span>
+          </div>
+          <div className={styles.panelBody}>
+            {namedLines.length === 0
+              ? <p style={{ padding: '12px 18px', color: 'var(--sf-text-muted)', fontSize: 13 }}>No production lines.</p>
+              : namedLines.map(line => (
+                <div key={line.id} className={styles.lineItem}
+                  onClick={() => navigate(`/production/lines/${line.id}`)}>
                   <span className={styles.lineName}>{line.name}</span>
-                  <span className={styles.lineMeta}>{line.plant_id}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <button className="fp-btn fp-btn-primary" style={{ marginTop: 12 }}
-            onClick={() => navigate('/production')}>
-            View All Lines
-          </button>
-        </section>
+                  {line.description && <span className={styles.lineDesc}>{line.description}</span>}
+                </div>
+              ))
+            }
+          </div>
+          <div className={styles.panelFoot}>
+            <button className={styles.footLink} onClick={() => navigate('/production')}>
+              View all lines →
+            </button>
+          </div>
+        </div>
 
-        <section className="fp-card">
-          <h2 className={styles.sectionTitle}>Active Incidents</h2>
-          {incidents.length === 0 ? (
-            <p style={{ color: 'var(--fp-text-muted)', fontSize: 13 }}>No active incidents.</p>
-          ) : (
-            <ul className={styles.incidentList}>
-              {incidents.map(inc => (
-                <li
-                  key={inc.id}
-                  className={styles.incidentItem}
-                  onClick={() => navigate(`/incidents/${inc.id}`)}
-                >
-                  <div className={styles.incidentTop}>
-                    <StatusBadge value={inc.status} variant="incident" />
+        {/* Recent incidents panel */}
+        <div className={styles.panel}>
+          <div className={styles.panelHead}>
+            <span className={styles.panelTitle}>Recent Incidents</span>
+          </div>
+          <div className={styles.panelBody}>
+            {incidents.length === 0
+              ? <p style={{ padding: '12px 18px', color: 'var(--sf-text-muted)', fontSize: 13 }}>No incidents.</p>
+              : incidents.map(inc => (
+                <div key={inc.id} className={styles.incidentItem}
+                  onClick={() => navigate(`/incidents/${inc.id}`)}>
+                  <div className={styles.incidentBadges}>
+                    <StatusBadge value={inc.status}   variant="incident" />
                     <StatusBadge value={inc.severity} variant="incseverity" />
                   </div>
                   <span className={styles.incidentTitle}>{inc.title}</span>
                   <span className={styles.incidentMeta}>{new Date(inc.opened_at).toLocaleString()}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <button className="fp-btn fp-btn-primary" style={{ marginTop: 12 }}
-            onClick={() => navigate('/incidents')}>
-            View All Incidents
-          </button>
-        </section>
-      </div>
-
-      <div className={styles.quickLinks}>
-        <h2 className={styles.sectionTitle}>Quick Access</h2>
-        <div className={styles.linkGrid}>
-          {[
-            { label: 'OEE Analytics', desc: 'Monitor equipment effectiveness', path: '/intelligence/oee', icon: '📊' },
-            { label: 'Downtime Analysis', desc: 'Review downtime records', path: '/intelligence/downtime', icon: '⏱️' },
-            { label: 'Quality Batches', desc: 'Inspection batch management', path: '/quality/batches', icon: '🔬' },
-            { label: 'Nonconformances', desc: 'Quality NC management', path: '/quality/nc', icon: '🚫' },
-            { label: 'Machine Simulator', desc: 'Inject test machine events', path: '/simulator', icon: '⚙️' },
-          ].map(link => (
-            <div
-              key={link.path}
-              className={styles.linkCard}
-              onClick={() => navigate(link.path)}
-            >
-              <span className={styles.linkIcon}>{link.icon}</span>
-              <span className={styles.linkLabel}>{link.label}</span>
-              <span className={styles.linkDesc}>{link.desc}</span>
-            </div>
-          ))}
+                </div>
+              ))
+            }
+          </div>
+          <div className={styles.panelFoot}>
+            <button className={styles.footLink} onClick={() => navigate('/incidents')}>
+              View all incidents →
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -8,9 +8,11 @@ class Settings(BaseSettings):
     database_url: str = (
         "postgresql+asyncpg://production_user:prod_pass@localhost:5432/production_db"
     )
-    rabbitmq_url: str = "amqp://fp_rabbit:fp_rabbit_pass@rabbitmq:5672/"
+    rabbitmq_url: str = "amqp://sf_rabbit:sf_rabbit_pass@rabbitmq:5672/"
+    redis_url: str | None = None
     log_level: str = "INFO"
     port: int = 8001
+    grpc_port: int = 50051
 
 
 settings = Settings()

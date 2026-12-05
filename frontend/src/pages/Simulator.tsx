@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import PageHeader from '../components/common/PageHeader'
 import KPICard from '../components/common/KPICard'
+import { IconHandover, IconShield, IconWarning } from '../components/common/Icons'
 import { productionApi } from '../api/production'
 import { qualityApi } from '../api/quality'
 import { useApi } from '../hooks/useApi'
@@ -173,20 +174,20 @@ export default function Simulator() {
       />
 
       <div className={styles.kpiRow}>
-        <KPICard label="Events Sent" value={logs.length} icon="📤" />
-        <KPICard label="Successful" value={successCount} icon="✅" color={logs.length > 0 && successCount === logs.length ? 'green' : 'default'} />
-        <KPICard label="Errors" value={errCount} icon="❌" color={errCount > 0 ? 'red' : 'default'} />
+        <KPICard label="Events Sent" value={logs.length} icon={<IconHandover />} />
+        <KPICard label="Successful" value={successCount} icon={<IconShield />} color={logs.length > 0 && successCount === logs.length ? 'green' : 'default'} />
+        <KPICard label="Errors" value={errCount} icon={<IconWarning />} color={errCount > 0 ? 'red' : 'default'} />
       </div>
 
       <div className={styles.grid}>
         <div>
           {/* Target selection */}
-          <div className="fp-card" style={{ marginBottom: 16 }}>
+          <div className="sf-card" style={{ marginBottom: 16 }}>
             <h3 className={styles.sectionTitle}>Target Machine</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <label style={{ fontSize: 13 }}>
                 Production Line
-                <select className="fp-input" style={{ display: 'block', marginTop: 4, width: '100%' }}
+                <select className="sf-input" style={{ display: 'block', marginTop: 4, width: '100%' }}
                   value={selectedLine} onChange={e => { setSelectedLine(e.target.value); setSelectedMachine('') }}>
                   <option value="">— Select line —</option>
                   {(lines ?? []).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
@@ -194,7 +195,7 @@ export default function Simulator() {
               </label>
               <label style={{ fontSize: 13 }}>
                 Machine
-                <select className="fp-input" style={{ display: 'block', marginTop: 4, width: '100%' }}
+                <select className="sf-input" style={{ display: 'block', marginTop: 4, width: '100%' }}
                   value={selectedMachine} onChange={e => setSelectedMachine(e.target.value)} disabled={!selectedLine}>
                   <option value="">— Select machine —</option>
                   {(machines ?? []).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -204,16 +205,16 @@ export default function Simulator() {
           </div>
 
           {/* Machine event buttons */}
-          <div className="fp-card" style={{ marginBottom: 16 }}>
+          <div className="sf-card" style={{ marginBottom: 16 }}>
             <h3 className={styles.sectionTitle}>Machine Events</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
-                <div style={{ fontSize: 12, color: 'var(--fp-text-secondary)', marginBottom: 4 }}>State</div>
+                <div style={{ fontSize: 12, color: 'var(--sf-text-secondary)', marginBottom: 4 }}>State</div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   {MACHINE_STATES.map(s => (
                     <button
                       key={s}
-                      className={`fp-btn ${state === s ? styles.activeState : ''}`}
+                      className={`sf-btn ${state === s ? styles.activeState : ''}`}
                       onClick={() => setState(s)}
                     >
                       {s}
@@ -221,25 +222,25 @@ export default function Simulator() {
                   ))}
                 </div>
               </div>
-              <button className="fp-btn fp-btn-primary" onClick={sendMachineStateChange} disabled={!selectedMachine || sending}>
+              <button className="sf-btn fp-btn-primary" onClick={sendMachineStateChange} disabled={!selectedMachine || sending}>
                 Send State Change → {state}
               </button>
 
-              <div style={{ borderTop: '1px solid var(--fp-border)', paddingTop: 12 }}>
-                <div style={{ fontSize: 12, color: 'var(--fp-text-secondary)', marginBottom: 4 }}>Downtime Reason</div>
-                <input className="fp-input" style={{ marginBottom: 8 }}
+              <div style={{ borderTop: '1px solid var(--sf-border)', paddingTop: 12 }}>
+                <div style={{ fontSize: 12, color: 'var(--sf-text-secondary)', marginBottom: 4 }}>Downtime Reason</div>
+                <input className="sf-input" style={{ marginBottom: 8 }}
                   value={downReason} onChange={e => setDownReason(e.target.value)} />
-                <div style={{ fontSize: 12, color: 'var(--fp-text-secondary)', marginBottom: 4 }}>Category</div>
-                <select className="fp-input" style={{ marginBottom: 8 }}
+                <div style={{ fontSize: 12, color: 'var(--sf-text-secondary)', marginBottom: 4 }}>Category</div>
+                <select className="sf-input" style={{ marginBottom: 8 }}
                   value={downCategory} onChange={e => setDownCategory(e.target.value)}>
                   <option>UNPLANNED</option>
                   <option>PLANNED</option>
                 </select>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="fp-btn fp-btn-primary" style={{ flex: 1 }} onClick={sendDowntimeStarted} disabled={!selectedMachine || sending}>
+                  <button className="sf-btn fp-btn-primary" style={{ flex: 1 }} onClick={sendDowntimeStarted} disabled={!selectedMachine || sending}>
                     Downtime Started
                   </button>
-                  <button className="fp-btn" style={{ flex: 1 }} onClick={sendDowntimeEnded} disabled={!selectedMachine || sending}>
+                  <button className="sf-btn" style={{ flex: 1 }} onClick={sendDowntimeEnded} disabled={!selectedMachine || sending}>
                     Downtime Ended
                   </button>
                 </div>
@@ -248,12 +249,12 @@ export default function Simulator() {
           </div>
 
           {/* Quality events */}
-          <div className="fp-card">
+          <div className="sf-card">
             <h3 className={styles.sectionTitle}>Quality Events</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <label style={{ fontSize: 13 }}>
                 Batch
-                <select className="fp-input" style={{ display: 'block', marginTop: 4 }}
+                <select className="sf-input" style={{ display: 'block', marginTop: 4 }}
                   value={batchId} onChange={e => setBatchId(e.target.value)}>
                   <option value="">— Select open batch —</option>
                   {(batches ?? []).map(b => <option key={b.id} value={b.id}>{b.work_order_id}</option>)}
@@ -261,32 +262,32 @@ export default function Simulator() {
               </label>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                 <label style={{ fontSize: 12 }}>Total Inspected
-                  <input className="fp-input" style={{ display: 'block', marginTop: 2 }} type="number" value={inspectedQty} onChange={e => setInspectedQty(e.target.value)} />
+                  <input className="sf-input" style={{ display: 'block', marginTop: 2 }} type="number" value={inspectedQty} onChange={e => setInspectedQty(e.target.value)} />
                 </label>
                 <label style={{ fontSize: 12 }}>Conforming
-                  <input className="fp-input" style={{ display: 'block', marginTop: 2 }} type="number" value={conformingQty} onChange={e => setConformingQty(e.target.value)} />
+                  <input className="sf-input" style={{ display: 'block', marginTop: 2 }} type="number" value={conformingQty} onChange={e => setConformingQty(e.target.value)} />
                 </label>
               </div>
-              <button className="fp-btn fp-btn-primary" onClick={submitInspectionResult} disabled={!batchId || sending}>
+              <button className="sf-btn fp-btn-primary" onClick={submitInspectionResult} disabled={!batchId || sending}>
                 Submit Inspection Result
               </button>
 
-              <div style={{ borderTop: '1px solid var(--fp-border)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ borderTop: '1px solid var(--sf-border)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <label style={{ fontSize: 12 }}>Defect Category
-                    <input className="fp-input" style={{ display: 'block', marginTop: 2 }} value={ncDefect} onChange={e => setNcDefect(e.target.value)} />
+                    <input className="sf-input" style={{ display: 'block', marginTop: 2 }} value={ncDefect} onChange={e => setNcDefect(e.target.value)} />
                   </label>
                   <label style={{ fontSize: 12 }}>Quantity NC
-                    <input className="fp-input" style={{ display: 'block', marginTop: 2 }} type="number" value={ncQty} onChange={e => setNcQty(e.target.value)} />
+                    <input className="sf-input" style={{ display: 'block', marginTop: 2 }} type="number" value={ncQty} onChange={e => setNcQty(e.target.value)} />
                   </label>
                 </div>
                 <label style={{ fontSize: 12 }}>
                   Severity
-                  <select className="fp-input" style={{ display: 'block', marginTop: 2 }} value={ncSeverity} onChange={e => setNcSeverity(e.target.value)}>
+                  <select className="sf-input" style={{ display: 'block', marginTop: 2 }} value={ncSeverity} onChange={e => setNcSeverity(e.target.value)}>
                     {['OBSERVATION', 'MINOR', 'MAJOR', 'CRITICAL'].map(s => <option key={s}>{s}</option>)}
                   </select>
                 </label>
-                <button className="fp-btn fp-btn-primary" onClick={raiseNonconformance} disabled={!batchId || sending}>
+                <button className="sf-btn fp-btn-primary" onClick={raiseNonconformance} disabled={!batchId || sending}>
                   Raise Nonconformance
                 </button>
               </div>
@@ -295,14 +296,14 @@ export default function Simulator() {
         </div>
 
         {/* Event log */}
-        <div className="fp-card" style={{ padding: 0, display: 'flex', flexDirection: 'column', maxHeight: 700 }}>
-          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--fp-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="sf-card" style={{ padding: 0, display: 'flex', flexDirection: 'column', maxHeight: 700 }}>
+          <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--sf-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontWeight: 600, fontSize: 13 }}>Event Log</span>
-            <button className="fp-btn" style={{ fontSize: 12, padding: '3px 10px' }} onClick={() => setLogs([])}>Clear</button>
+            <button className="sf-btn" style={{ fontSize: 12, padding: '3px 10px' }} onClick={() => setLogs([])}>Clear</button>
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: 12 }}>
             {logs.length === 0 ? (
-              <div style={{ textAlign: 'center', color: 'var(--fp-text-muted)', fontSize: 13, padding: '32px 0' }}>
+              <div style={{ textAlign: 'center', color: 'var(--sf-text-muted)', fontSize: 13, padding: '32px 0' }}>
                 No events sent yet.
               </div>
             ) : (

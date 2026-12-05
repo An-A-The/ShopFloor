@@ -1,28 +1,39 @@
+import json
+import time
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.broadcast_hub import MachineStateUpdate, hub
 from app.database import get_db
 from app.models.machine_event import DowntimePeriod, MachineEvent, MachineState, MachineSeverityConfig
 from app.models.outbox import OutboxEvent
 from app.models.production import Machine
+from app.pubsub import publish_machine_event, subscribe_machine_events
 from app.schemas import (
     DowntimePeriodResponse,
     MachineStateEventCreate,
     MachineStateEventResponse,
     MachineStateResponse,
 )
+from fp_auth.jwt import require_scope
+from fp_auth.rate_limit import rate_limit
 
 router = APIRouter(prefix="/machine-events", tags=["Machine Events"])
+
+_read = Depends(require_scope("production:read"))
+_write = Depends(require_scope("production:write"))
+_rl_write = rate_limit(limit=30, window_seconds=60, category="production_write")
 
 DOWNTIME_STATES = {"STOPPED", "FAULT"}
 RUNNING_STATES = {"RUNNING", "IDLE"}
 
-EXCHANGE = "fp.machine.events"
+EXCHANGE = "sf.machine.events"
 ROUTING_KEY_STATE_CHANGED = "machine.state.changed"
 ROUTING_KEY_DOWNTIME_STARTED = "machine.downtime.started"
 ROUTING_KEY_DOWNTIME_ENDED = "machine.downtime.ended"
@@ -61,6 +72,8 @@ def _is_newer(
 )
 async def ingest_machine_event(
     body: MachineStateEventCreate,
+    _: object = _write,
+    _rl: object = _rl_write,  # noqa: ARG001
     db: AsyncSession = Depends(get_db),
 ) -> MachineStateEventResponse:
     # ── 1. Verify machine exists ──────────────────────────────────────────────
@@ -314,6 +327,19 @@ async def ingest_machine_event(
 
     await db.commit()
 
+    update = MachineStateUpdate(
+        machine_id=str(body.machine_id),
+        line_id=str(body.line_id),
+        plant_id=str(body.plant_id),
+        new_state=body.new_state,
+        previous_state=previous_state or "",
+        occurred_at=now.isoformat(),
+    )
+    # Publish to in-process hub (serves gRPC StreamMachineStatus within this replica).
+    hub.publish(update)
+    # Publish to Redis Pub/Sub (distributes across all replicas for SSE clients).
+    await publish_machine_event(update)
+
     return MachineStateEventResponse(
         event_id=body.event_id,
         machine_id=body.machine_id,
@@ -333,6 +359,7 @@ async def ingest_machine_event(
 )
 async def get_machine_state(
     machine_id: uuid.UUID,
+    _: object = _read,
     db: AsyncSession = Depends(get_db),
 ) -> MachineStateResponse:
     row = (
@@ -358,6 +385,7 @@ async def list_downtime_periods(
     open_only: bool = Query(False),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    _: object = _read,
     db: AsyncSession = Depends(get_db),
 ) -> list[DowntimePeriodResponse]:
     q = select(DowntimePeriod).where(DowntimePeriod.machine_id == machine_id)
@@ -366,3 +394,77 @@ async def list_downtime_periods(
     q = q.order_by(DowntimePeriod.started_at.desc()).offset((page - 1) * page_size).limit(page_size)
     rows = (await db.execute(q)).scalars().all()
     return [DowntimePeriodResponse.model_validate(r) for r in rows]
+
+
+@router.get(
+    "/stream",
+    summary="Server-Sent Events stream of live machine state changes",
+    description=(
+        "Connect to this endpoint from a browser using EventSource. "
+        "Events are JSON objects with machine_id, new_state, previous_state, occurred_at. "
+        "Events are distributed across service replicas via Redis Pub/Sub. "
+        "A heartbeat is sent every 25 s to keep the connection alive through proxies. "
+        "Requires Redis to be available; stream ends cleanly if Redis is unavailable."
+    ),
+)
+async def stream_machine_events(request: Request, _: object = _read):
+    async def event_generator():
+        yield 'data: {"type":"connected"}\n\n'
+        last_heartbeat = time.monotonic()
+        async for event in subscribe_machine_events():
+            if await request.is_disconnected():
+                break
+            if event is not None:
+                yield f"data: {json.dumps(event)}\n\n"
+                last_heartbeat = time.monotonic()
+            elif time.monotonic() - last_heartbeat >= 25:
+                yield 'data: {"type":"heartbeat"}\n\n'
+                last_heartbeat = time.monotonic()
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@router.get(
+    "/machines/{machine_id}/history",
+    summary="Paginated event history for a machine",
+)
+async def list_machine_event_history(
+    machine_id: uuid.UUID,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=200),
+    _: object = _read,
+    db: AsyncSession = Depends(get_db),
+) -> list[dict]:
+    machine = await db.get(Machine, machine_id)
+    if not machine:
+        raise HTTPException(status_code=404, detail="Machine not found")
+
+    q = (
+        select(MachineEvent)
+        .where(MachineEvent.machine_id == machine_id)
+        .order_by(MachineEvent.event_time.desc())
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    rows = (await db.execute(q)).scalars().all()
+    return [
+        {
+            "event_id": str(r.id),
+            "machine_id": str(r.machine_id),
+            "line_id": str(r.line_id),
+            "new_state": r.new_state,
+            "previous_state": r.previous_state,
+            "event_time": r.event_time.isoformat() if r.event_time else None,
+            "operator_id": r.operator_id,
+            "notes": r.notes,
+        }
+        for r in rows
+    ]

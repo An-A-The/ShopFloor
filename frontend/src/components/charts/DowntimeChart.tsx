@@ -30,7 +30,7 @@ export default function DowntimeChart({ records, height = 200 }: DowntimeChartPr
     .slice(0, 10)
 
   if (data.length === 0) {
-    return <div style={{ height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--fp-text-muted)', fontSize: 13 }}>No downtime records</div>
+    return <div style={{ height, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--sf-text-muted)', fontSize: 13 }}>No downtime records</div>
   }
 
   return (
@@ -39,7 +39,7 @@ export default function DowntimeChart({ records, height = 200 }: DowntimeChartPr
         <XAxis
           type="number"
           tickFormatter={formatDuration}
-          tick={{ fontSize: 11, fill: 'var(--fp-text-muted)' }}
+          tick={{ fontSize: 11, fill: 'var(--sf-text-muted)' }}
           axisLine={false}
           tickLine={false}
         />
@@ -47,17 +47,17 @@ export default function DowntimeChart({ records, height = 200 }: DowntimeChartPr
           type="category"
           dataKey="label"
           width={120}
-          tick={{ fontSize: 11, fill: 'var(--fp-text-secondary)' }}
+          tick={{ fontSize: 11, fill: 'var(--sf-text-secondary)' }}
           axisLine={false}
           tickLine={false}
         />
         <Tooltip
           formatter={(v) => [formatDuration((v as number) ?? 0), 'Duration']}
-          contentStyle={{ fontSize: 12, background: 'var(--fp-surface)', border: '1px solid var(--fp-border)', borderRadius: 4 }}
+          contentStyle={{ fontSize: 12, background: 'var(--sf-surface)', border: '1px solid var(--sf-border)', borderRadius: 4 }}
         />
         <Bar dataKey="duration" radius={[0, 3, 3, 0]} isAnimationActive={false}>
           {data.map((entry, i) => (
-            <Cell key={i} fill={entry.category === 'UNPLANNED' ? 'var(--fp-red)' : 'var(--fp-yellow)'} />
+            <Cell key={i} fill={entry.category === 'UNPLANNED' ? 'var(--sf-red)' : 'var(--sf-yellow)'} />
           ))}
         </Bar>
       </BarChart>

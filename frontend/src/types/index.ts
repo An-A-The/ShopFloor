@@ -253,6 +253,17 @@ export interface AuditHistoryEntry {
   timestamp: string
 }
 
+export interface MachineEventHistory {
+  event_id: string
+  machine_id: string
+  line_id: string
+  new_state: MachineState
+  previous_state: MachineState | null
+  event_time: string
+  operator_id: string | null
+  notes: string | null
+}
+
 // ── Generic API helpers ───────────────────────────────────────────────────────
 
 export interface ApiError {
@@ -262,4 +273,20 @@ export interface ApiError {
 export interface PaginationParams {
   page?: number
   page_size?: number
+}
+
+// ── Auth types ────────────────────────────────────────────────────────────────
+
+export interface User {
+  id: string
+  email: string
+  role: 'viewer' | 'operator' | 'admin'
+  scopes: string[]
+}
+
+export interface LoginResponse {
+  access_token: string
+  token_type: string
+  expires_in: number
+  user: { email: string; role: string }
 }

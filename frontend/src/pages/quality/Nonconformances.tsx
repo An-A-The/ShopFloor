@@ -41,7 +41,7 @@ export default function Nonconformances() {
         breadcrumbs={[{ label: 'Quality' }]}
       />
 
-      <div className="fp-card" style={{ padding: 0 }}>
+      <div className="sf-card" style={{ padding: 0 }}>
         <DataTable
           columns={columns}
           rows={ncs ?? []}

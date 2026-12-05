@@ -1,6 +1,6 @@
-# FactoryPulse
+# Shop Floor
 
-A scalable manufacturing operations platform built for the Scalable Services course. FactoryPulse models a shop-floor operations system across four independent microservices, a React frontend, an NGINX gateway, PostgreSQL, and RabbitMQ.
+A scalable manufacturing operations platform built for the Scalable Services course. Shop Floor models a shop-floor operations system across four independent microservices, a React frontend, an NGINX gateway, PostgreSQL, and RabbitMQ.
 
 ---
 
@@ -52,7 +52,7 @@ RabbitMQ event mesh (topic exchanges)
 - **Messaging**: RabbitMQ 3 (aio-pika), two topic exchanges, per-consumer retry queues and DLQ
 - **Frontend**: React 19, TypeScript, Vite, Recharts, React Router
 - **Gateway**: NGINX (reverse proxy + static file serving)
-- **Persistence**: PostgreSQL 16 (four databases: `fp_production`, `fp_quality`, `fp_intelligence`, `fp_incident`)
+- **Persistence**: PostgreSQL 16 (four databases: `sf_production`, `sf_quality`, `sf_intelligence`, `sf_incident`)
 - **Deployment**: Docker Compose (local), Kubernetes / Minikube (staging)
 
 ---
@@ -74,8 +74,8 @@ RabbitMQ event mesh (topic exchanges)
 
 ```bash
 # 1. Clone the repo and enter the project root
-git clone <repo-url> ShopFloor
-cd ShopFloor
+git clone <repo-url> Shop Floor
+cd Shop Floor
 
 # 2. Create your local environment file
 cp .env.example .env
@@ -102,15 +102,15 @@ docker compose down -v       # stop containers AND wipe database volumes
 
 | Service | Container | Host Port | Notes |
 |---|---|---|---|
-| production-machine-service | `fp_production` | 8001 | S1 — machines, production lines, machine events |
-| quality-inspection-service | `fp_quality` | 8002 | S2 — inspection batches, nonconformances |
-| operations-intelligence-service | `fp_intelligence` | 8003 | S3 — OEE analytics, dashboards |
-| incident-corrective-action-service | `fp_incident` | 8004 | S4 — incidents, corrective actions |
-| NGINX gateway | `fp_gateway` | **80** | Routes `/api/*` to services, serves frontend |
-| React frontend (dev) | `fp_frontend` | 3000 | Hot-reload dev server |
-| PostgreSQL | `fp_postgres` | 5432 | Four databases, one per service |
-| RabbitMQ AMQP | `fp_rabbitmq` | 5672 | AMQP protocol |
-| RabbitMQ Management UI | `fp_rabbitmq` | 15672 | `http://localhost:15672` (user: `fp_rabbit`) |
+| production-machine-service | `sf_production` | 8001 | S1 — machines, production lines, machine events |
+| quality-inspection-service | `sf_quality` | 8002 | S2 — inspection batches, nonconformances |
+| operations-intelligence-service | `sf_intelligence` | 8003 | S3 — OEE analytics, dashboards |
+| incident-corrective-action-service | `sf_incident` | 8004 | S4 — incidents, corrective actions |
+| NGINX gateway | `sf_gateway` | **80** | Routes `/api/*` to services, serves frontend |
+| React frontend (dev) | `sf_frontend` | 3000 | Hot-reload dev server |
+| PostgreSQL | `sf_postgres` | 5432 | Four databases, one per service |
+| RabbitMQ AMQP | `sf_rabbitmq` | 5672 | AMQP protocol |
+| RabbitMQ Management UI | `sf_rabbitmq` | 15672 | `http://localhost:15672` (user: `fp_rabbit`) |
 
 Interactive API docs (Swagger UI) are available at:
 - `http://localhost:8001/docs` — S1
@@ -187,16 +187,16 @@ All service tests run inside Docker to ensure the same Python environment used i
 
 ```bash
 # S1 — production-machine-service (27 tests)
-docker exec fp_production python -m pytest tests/ -v
+docker exec sf_production python -m pytest tests/ -v
 
 # S2 — quality-inspection-service (27 tests)
-docker exec fp_quality python -m pytest tests/ -v
+docker exec sf_quality python -m pytest tests/ -v
 
 # S3 — operations-intelligence-service (10 tests)
-docker exec fp_intelligence python -m pytest tests/ -v
+docker exec sf_intelligence python -m pytest tests/ -v
 
 # S4 — incident-corrective-action-service (10 tests)
-docker exec fp_incident python -m pytest tests/ -v
+docker exec sf_incident python -m pytest tests/ -v
 ```
 
 ### Frontend tests (14 tests)
@@ -257,12 +257,12 @@ docker compose build
 ### 3. Load images into Minikube
 
 ```bash
-minikube image load fp_production:latest
-minikube image load fp_quality:latest
-minikube image load fp_intelligence:latest
-minikube image load fp_incident:latest
-minikube image load fp_frontend:latest
-minikube image load fp_gateway:latest
+minikube image load sf_production:latest
+minikube image load sf_quality:latest
+minikube image load sf_intelligence:latest
+minikube image load sf_incident:latest
+minikube image load sf_frontend:latest
+minikube image load sf_gateway:latest
 ```
 
 ### 4. Apply manifests

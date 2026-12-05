@@ -1,6 +1,6 @@
-# FactoryPulse — Verification Guide
+# Shop Floor — Verification Guide
 
-This guide covers every step needed to start, operate, and test the FactoryPulse stack.
+This guide covers every step needed to start, operate, and test the Shop Floor stack.
 Every command is copy-pasteable. Run all commands from the repo root unless stated otherwise.
 
 ---
@@ -120,12 +120,12 @@ Press `Ctrl+C` to stop following.
 **3.3 Check a container's health state directly**
 
 ```bash
-docker inspect --format='{{.State.Health.Status}}' fp_production
-docker inspect --format='{{.State.Health.Status}}' fp_quality
-docker inspect --format='{{.State.Health.Status}}' fp_intelligence
-docker inspect --format='{{.State.Health.Status}}' fp_incident
-docker inspect --format='{{.State.Health.Status}}' fp_postgres
-docker inspect --format='{{.State.Health.Status}}' fp_rabbitmq
+docker inspect --format='{{.State.Health.Status}}' sf_production
+docker inspect --format='{{.State.Health.Status}}' sf_quality
+docker inspect --format='{{.State.Health.Status}}' sf_intelligence
+docker inspect --format='{{.State.Health.Status}}' sf_incident
+docker inspect --format='{{.State.Health.Status}}' sf_postgres
+docker inspect --format='{{.State.Health.Status}}' sf_rabbitmq
 ```
 
 Expected output for each: `healthy`
@@ -134,14 +134,14 @@ Expected output for each: `healthy`
 
 | Container | Expected health | Healthcheck |
 |---|---|---|
-| fp_postgres | healthy | `pg_isready -U postgres` |
-| fp_rabbitmq | healthy | `rabbitmq-diagnostics ping` |
-| fp_production | healthy | `curl -sf http://localhost:8001/health` |
-| fp_quality | healthy | `curl -sf http://localhost:8002/health` |
-| fp_intelligence | healthy | `curl -sf http://localhost:8003/health` |
-| fp_incident | healthy | `curl -sf http://localhost:8004/health` |
-| fp_frontend | running (no healthcheck) | — |
-| fp_gateway | running (no healthcheck) | — |
+| sf_postgres | healthy | `pg_isready -U postgres` |
+| sf_rabbitmq | healthy | `rabbitmq-diagnostics ping` |
+| sf_production | healthy | `curl -sf http://localhost:8001/health` |
+| sf_quality | healthy | `curl -sf http://localhost:8002/health` |
+| sf_intelligence | healthy | `curl -sf http://localhost:8003/health` |
+| sf_incident | healthy | `curl -sf http://localhost:8004/health` |
+| sf_frontend | running (no healthcheck) | — |
+| sf_gateway | running (no healthcheck) | — |
 
 **3.5 Show last 50 log lines for a service**
 
@@ -206,16 +206,16 @@ curl -s http://localhost/api/incidents/ready
 
 ```bash
 # production_db — owned by production_user
-docker exec -it fp_postgres psql -U production_user -d production_db
+docker exec -it sf_postgres psql -U production_user -d production_db
 
 # quality_db — owned by quality_user
-docker exec -it fp_postgres psql -U quality_user -d quality_db
+docker exec -it sf_postgres psql -U quality_user -d quality_db
 
 # intelligence_db — owned by intelligence_user
-docker exec -it fp_postgres psql -U intelligence_user -d intelligence_db
+docker exec -it sf_postgres psql -U intelligence_user -d intelligence_db
 
 # incident_db — owned by incident_user
-docker exec -it fp_postgres psql -U incident_user -d incident_db
+docker exec -it sf_postgres psql -U incident_user -d incident_db
 ```
 
 Each role can only connect to its own database (PUBLIC connect is revoked on all four).
@@ -227,37 +227,37 @@ Inside a psql session: `\dt`
 Or non-interactively:
 
 ```bash
-docker exec fp_postgres psql -U production_user -d production_db -c '\dt'
-docker exec fp_postgres psql -U quality_user -d quality_db -c '\dt'
-docker exec fp_postgres psql -U intelligence_user -d intelligence_db -c '\dt'
-docker exec fp_postgres psql -U incident_user -d incident_db -c '\dt'
+docker exec sf_postgres psql -U production_user -d production_db -c '\dt'
+docker exec sf_postgres psql -U quality_user -d quality_db -c '\dt'
+docker exec sf_postgres psql -U intelligence_user -d intelligence_db -c '\dt'
+docker exec sf_postgres psql -U incident_user -d incident_db -c '\dt'
 ```
 
 **5.3 Useful queries for production_db (S1)**
 
 ```bash
 # List all production lines
-docker exec fp_postgres psql -U production_user -d production_db \
+docker exec sf_postgres psql -U production_user -d production_db \
   -c "SELECT id, name, plant_id, status FROM production_lines ORDER BY created_at DESC LIMIT 20;"
 
 # List all machines
-docker exec fp_postgres psql -U production_user -d production_db \
+docker exec sf_postgres psql -U production_user -d production_db \
   -c "SELECT id, name, machine_type, status, line_id FROM machines ORDER BY created_at DESC LIMIT 20;"
 
 # View current machine states
-docker exec fp_postgres psql -U production_user -d production_db \
+docker exec sf_postgres psql -U production_user -d production_db \
   -c "SELECT machine_id, current_state, state_entered_at, updated_at FROM machine_states ORDER BY updated_at DESC LIMIT 20;"
 
 # View outbox events (should mostly be PUBLISHED after the relay runs)
-docker exec fp_postgres psql -U production_user -d production_db \
+docker exec sf_postgres psql -U production_user -d production_db \
   -c "SELECT event_type, routing_key, status, attempts, created_at FROM outbox_events ORDER BY created_at DESC LIMIT 20;"
 
 # Count outbox events by status
-docker exec fp_postgres psql -U production_user -d production_db \
+docker exec sf_postgres psql -U production_user -d production_db \
   -c "SELECT status, count(*) FROM outbox_events GROUP BY status;"
 
 # View open downtime periods
-docker exec fp_postgres psql -U production_user -d production_db \
+docker exec sf_postgres psql -U production_user -d production_db \
   -c "SELECT id, machine_id, downtime_reason_code, started_at FROM downtime_periods WHERE ended_at IS NULL;"
 ```
 
@@ -265,15 +265,15 @@ docker exec fp_postgres psql -U production_user -d production_db \
 
 ```bash
 # List inspection batches
-docker exec fp_postgres psql -U quality_user -d quality_db \
+docker exec sf_postgres psql -U quality_user -d quality_db \
   -c "SELECT id, work_order_id, status, total_inspected, total_nonconforming FROM inspection_batches ORDER BY created_at DESC LIMIT 10;"
 
 # List nonconformance records
-docker exec fp_postgres psql -U quality_user -d quality_db \
+docker exec sf_postgres psql -U quality_user -d quality_db \
   -c "SELECT id, defect_code, severity, status, quantity_affected FROM nonconformance_records ORDER BY created_at DESC LIMIT 20;"
 
 # Count outbox events by status
-docker exec fp_postgres psql -U quality_user -d quality_db \
+docker exec sf_postgres psql -U quality_user -d quality_db \
   -c "SELECT status, count(*) FROM outbox_events GROUP BY status;"
 ```
 
@@ -281,15 +281,15 @@ docker exec fp_postgres psql -U quality_user -d quality_db \
 
 ```bash
 # View machine status snapshots
-docker exec fp_postgres psql -U intelligence_user -d intelligence_db \
+docker exec sf_postgres psql -U intelligence_user -d intelligence_db \
   -c "SELECT machine_id, current_state, state_entered_at, updated_at FROM machine_status_snapshots ORDER BY updated_at DESC LIMIT 20;"
 
 # View downtime records
-docker exec fp_postgres psql -U intelligence_user -d intelligence_db \
+docker exec sf_postgres psql -U intelligence_user -d intelligence_db \
   -c "SELECT id, machine_id, downtime_reason_code, started_at, ended_at FROM machine_downtime_records ORDER BY created_at DESC LIMIT 20;"
 
 # View production counts (from quality inspection events)
-docker exec fp_postgres psql -U intelligence_user -d intelligence_db \
+docker exec sf_postgres psql -U intelligence_user -d intelligence_db \
   -c "SELECT machine_id, total_inspected, total_conforming, inspection_time FROM production_counts ORDER BY created_at DESC LIMIT 20;"
 ```
 
@@ -297,15 +297,15 @@ docker exec fp_postgres psql -U intelligence_user -d intelligence_db \
 
 ```bash
 # List incidents
-docker exec fp_postgres psql -U incident_user -d incident_db \
+docker exec sf_postgres psql -U incident_user -d incident_db \
   -c "SELECT id, incident_type, title, severity, status, machine_id FROM incidents ORDER BY created_at DESC LIMIT 20;"
 
 # Count incidents by status
-docker exec fp_postgres psql -U incident_user -d incident_db \
+docker exec sf_postgres psql -U incident_user -d incident_db \
   -c "SELECT status, count(*) FROM incidents GROUP BY status;"
 
 # View audit history for the most recent incident
-docker exec fp_postgres psql -U incident_user -d incident_db \
+docker exec sf_postgres psql -U incident_user -d incident_db \
   -c "SELECT action, old_value, new_value, actor, timestamp FROM incident_audit_history ORDER BY timestamp DESC LIMIT 20;"
 ```
 
@@ -379,11 +379,11 @@ Check in two ways:
 
 ```bash
 # Check outbox_events table — status should be PUBLISHED, not stuck on PENDING
-docker exec fp_postgres psql -U production_user -d production_db \
+docker exec sf_postgres psql -U production_user -d production_db \
   -c "SELECT status, count(*), max(published_at) FROM outbox_events GROUP BY status;"
 ```
 
-In the RabbitMQ UI: Connections tab should show a connection from `fp_production` (the relay).
+In the RabbitMQ UI: Connections tab should show a connection from `sf_production` (the relay).
 
 ---
 

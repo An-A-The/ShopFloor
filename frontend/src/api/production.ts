@@ -1,5 +1,5 @@
 import { api, qs } from './client'
-import type { ProductionLine, Machine, MachineStateEvent, CurrentMachineState, DowntimePeriod, PaginationParams } from '../types'
+import type { ProductionLine, Machine, MachineStateEvent, CurrentMachineState, DowntimePeriod, MachineEventHistory, PaginationParams } from '../types'
 
 const BASE = '/api/production'
 
@@ -41,4 +41,7 @@ export const productionApi = {
 
   getDowntime: (machineId: string, params?: { open_only?: boolean; page?: number; page_size?: number }) =>
     api.get<DowntimePeriod[]>(`${BASE}/machine-events/machines/${machineId}/downtime${qs({ page: 1, page_size: 50, ...params })}`),
+
+  getMachineEventHistory: (machineId: string, params?: { page?: number; page_size?: number }) =>
+    api.get<MachineEventHistory[]>(`${BASE}/machine-events/machines/${machineId}/history${qs({ page: 1, page_size: 50, ...params })}`),
 }

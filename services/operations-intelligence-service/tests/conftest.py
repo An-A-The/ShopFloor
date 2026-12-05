@@ -2,6 +2,9 @@ import pytest
 from httpx import AsyncClient, ASGITransport
 
 from app.main import app
+from fp_auth.jwt import create_access_token
+
+_VIEWER = ["production:read", "quality:read", "intelligence:read", "incidents:read", "alerts:read"]
 
 
 @pytest.fixture
@@ -10,3 +13,9 @@ async def client():
         transport=ASGITransport(app=app), base_url="http://test"
     ) as ac:
         yield ac
+
+
+@pytest.fixture
+def viewer_headers() -> dict:
+    token = create_access_token({"sub": "v-id", "email": "v@test.local", "role": "viewer", "scopes": _VIEWER})
+    return {"Authorization": f"Bearer {token}"}

@@ -1,0 +1,131 @@
+.controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.controlGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.controlGroup label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sf-text-muted);
+}
+
+.presets {
+  display: flex;
+  gap: 4px;
+}
+
+.presetActive {
+  border-color: var(--sf-blue-600) !important;
+  color: var(--sf-blue-600) !important;
+}
+
+.reportHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: var(--sf-surface);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius);
+}
+
+.reportMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.reportTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sf-text-primary);
+}
+
+.reportRange {
+  font-size: 11px;
+  color: var(--sf-text-muted);
+  font-family: monospace;
+}
+
+.kpiRow {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+@media (max-width: 800px) {
+  .kpiRow { grid-template-columns: 1fr 1fr; }
+}
+
+.sections {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+@media (max-width: 800px) {
+  .sections { grid-template-columns: 1fr; }
+}
+
+.sectionTitle {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--sf-text-secondary);
+  margin: 0 0 10px;
+}
+
+.statRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--sf-border-light);
+  font-size: 12px;
+}
+.statRow:last-of-type { border-bottom: none; }
+
+.statLabel { color: var(--sf-text-secondary); }
+
+.statValue {
+  font-weight: 600;
+  color: var(--sf-text-primary);
+  font-family: monospace;
+}
+
+.red    { color: var(--sf-red) !important; }
+.yellow { color: var(--sf-yellow) !important; }
+
+.note {
+  font-size: 11px;
+  color: var(--sf-text-muted);
+  margin: 8px 0 0;
+  font-style: italic;
+}
+
+.handoverNotes { margin-top: 0; }
+
+.notesArea {
+  width: 100%;
+  resize: vertical;
+  font-family: inherit;
+  font-size: 13px;
+  box-sizing: border-box;
+}
+
+@media print {
+  .controls, button { display: none !important; }
+  .reportHeader, .kpiRow, .sections, .handoverNotes { break-inside: avoid; }
+}

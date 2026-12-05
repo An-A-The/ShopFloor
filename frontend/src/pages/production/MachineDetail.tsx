@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom'
 import PageHeader from '../../components/common/PageHeader'
 import KPICard from '../../components/common/KPICard'
+import { IconWrench, IconFactory, IconGrid } from '../../components/common/Icons'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import StatusBadge from '../../components/common/StatusBadge'
@@ -60,23 +61,23 @@ export default function MachineDetail() {
         <KPICard
           label="Current State"
           value={state ?? 'Unknown'}
-          icon="🔧"
+          icon={<IconWrench />}
           color={stateColor(state)}
         />
         <KPICard
           label="Type"
           value={machine?.machine_type ?? '—'}
-          icon="🏭"
+          icon={<IconFactory />}
         />
         <KPICard
           label="Plant"
           value={machine?.plant_id ?? '—'}
-          icon="🏢"
+          icon={<IconGrid />}
         />
       </div>
 
       {snapshot && (
-        <div className="fp-card" style={{ marginBottom: 16 }}>
+        <div className="sf-card" style={{ marginBottom: 16 }}>
           <h3 className={styles.sectionTitle}>Live Status</h3>
           <div className={styles.statusRow}>
             <div className={styles.statusItem}>
@@ -95,7 +96,7 @@ export default function MachineDetail() {
         </div>
       )}
 
-      <div className="fp-card">
+      <div className="sf-card">
         <h3 className={styles.sectionTitle}>Downtime (Last 24h)</h3>
         <DowntimeChart records={downtimeRecords ?? []} height={180} />
       </div>

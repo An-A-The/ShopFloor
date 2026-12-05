@@ -37,7 +37,7 @@ export default function InspectionBatches() {
 
   const columns = [
     { key: 'work_order_id', header: 'Work Order', render: (b: InspectionBatch) => (
-      <span style={{ fontWeight: 600, color: 'var(--fp-blue-600)', cursor: 'pointer' }}>{b.work_order_id}</span>
+      <span style={{ fontWeight: 600, color: 'var(--sf-blue-600)', cursor: 'pointer' }}>{b.work_order_id}</span>
     )},
     { key: 'status', header: 'Status', render: (b: InspectionBatch) => (
       <StatusBadge value={b.status} variant="batch" />
@@ -55,13 +55,13 @@ export default function InspectionBatches() {
         title="Inspection Batches"
         breadcrumbs={[{ label: 'Quality' }]}
         actions={
-          <button className="fp-btn fp-btn-primary" onClick={() => setCreating(true)}>
+          <button className="sf-btn fp-btn-primary" onClick={() => setCreating(true)}>
             + New Batch
           </button>
         }
       />
 
-      <div className="fp-card" style={{ padding: 0 }}>
+      <div className="sf-card" style={{ padding: 0 }}>
         <DataTable
           columns={columns}
           rows={batches ?? []}
@@ -74,8 +74,8 @@ export default function InspectionBatches() {
       <Modal open={creating} onClose={() => setCreating(false)} title="New Inspection Batch"
         footer={
           <>
-            <button className="fp-btn" onClick={() => setCreating(false)}>Cancel</button>
-            <button className="fp-btn fp-btn-primary" form="batch-form" type="submit" disabled={submitting}>
+            <button className="sf-btn" onClick={() => setCreating(false)}>Cancel</button>
+            <button className="sf-btn fp-btn-primary" form="batch-form" type="submit" disabled={submitting}>
               {submitting ? 'Creating…' : 'Create'}
             </button>
           </>
@@ -86,7 +86,7 @@ export default function InspectionBatches() {
             <label key={field} style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
               {field.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())} *
               <input
-                className="fp-input"
+                className="sf-input"
                 required
                 value={form[field]}
                 onChange={e => setForm(f => ({ ...f, [field]: e.target.value }))}

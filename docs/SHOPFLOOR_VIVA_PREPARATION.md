@@ -1,4 +1,4 @@
-# FactoryPulse — Viva Preparation Guide
+# Shop Floor — Viva Preparation Guide
 
 > This document is grounded entirely in the actual codebase. Every file path, function name, table name, and field name cited here exists in the implementation.
 
@@ -6,7 +6,7 @@
 
 ## Section 1: Project Description (60-second version)
 
-FactoryPulse is a manufacturing operations platform built as four cooperating microservices. The first service, production-machine-service, tracks the state of factory machines — RUNNING, IDLE, STOPPED, or FAULT — and records every state change alongside downtime periods. The second service, quality-inspection-service, manages inspection batches and nonconformance records for products coming off the line. The third service, operations-intelligence-service, listens to events from the other two and computes real-time OEE metrics — Overall Equipment Effectiveness — which is the industry-standard measure of how productively a machine is running. The fourth service, incident-corrective-action-service, automatically opens an incident ticket whenever a machine goes into downtime or a nonconformance is raised, and tracks the corrective action workflow through to resolution. All four services talk through RabbitMQ using the transactional outbox pattern so that no message is ever lost. A React frontend served through an NGINX gateway ties everything together into a live dashboard. The entire stack runs locally with Docker Compose and has partial Kubernetes manifests for the production-machine-service deployment.
+Shop Floor is a manufacturing operations platform built as four cooperating microservices. The first service, production-machine-service, tracks the state of factory machines — RUNNING, IDLE, STOPPED, or FAULT — and records every state change alongside downtime periods. The second service, quality-inspection-service, manages inspection batches and nonconformance records for products coming off the line. The third service, operations-intelligence-service, listens to events from the other two and computes real-time OEE metrics — Overall Equipment Effectiveness — which is the industry-standard measure of how productively a machine is running. The fourth service, incident-corrective-action-service, automatically opens an incident ticket whenever a machine goes into downtime or a nonconformance is raised, and tracks the corrective action workflow through to resolution. All four services talk through RabbitMQ using the transactional outbox pattern so that no message is ever lost. A React frontend served through an NGINX gateway ties everything together into a live dashboard. The entire stack runs locally with Docker Compose and has partial Kubernetes manifests for the production-machine-service deployment.
 
 ---
 
@@ -224,7 +224,7 @@ The Kubernetes ConfigMap version (`k8s/gateway/configmap.yaml`) uses plain `prox
 
 **Simple explanation:** A microservice is a small, independently deployable program that owns a specific business capability and its own data. Services talk to each other through well-defined interfaces (HTTP APIs or message queues), not by sharing a database. If one service crashes, the others keep running.
 
-**Where it appears in FactoryPulse:** Each of the four services under `services/` has its own `Dockerfile`, its own Alembic migrations, its own PostgreSQL database, and its own `requirements.txt`. S3 (`operations-intelligence-service`) never imports from S1's code — it only reads messages that S1 publishes to RabbitMQ.
+**Where it appears in Shop Floor:** Each of the four services under `services/` has its own `Dockerfile`, its own Alembic migrations, its own PostgreSQL database, and its own `requirements.txt`. S3 (`operations-intelligence-service`) never imports from S1's code — it only reads messages that S1 publishes to RabbitMQ.
 
 **Concrete code example:** The init script at `scripts/init-databases.sh` runs `REVOKE CONNECT ON DATABASE production_db FROM PUBLIC` after creating `quality_user`. This makes the boundary physical: even if a bug in the quality service tried to query `production_db`, the database would refuse the connection.
 
@@ -238,7 +238,7 @@ The Kubernetes ConfigMap version (`k8s/gateway/configmap.yaml`) uses plain `prox
 
 **Simple explanation:** A REST API is a web interface where clients send HTTP requests (GET, POST, etc.) to named paths (called routes), and the server responds with structured data (JSON). FastAPI is a Python framework that maps Python functions directly onto those routes, validates request bodies automatically, and generates documentation.
 
-**Where it appears in FactoryPulse:** Every service has an `app/api/` directory. For example, `app/api/machine_events.py` in S1 defines the `POST /machine-events` endpoint as `async def ingest_machine_event(body: MachineStateEventCreate, db: AsyncSession = Depends(get_db))`. FastAPI reads the `MachineStateEventCreate` type annotation and validates the JSON body against it before calling the function. If validation fails, FastAPI returns HTTP 422 automatically.
+**Where it appears in Shop Floor:** Every service has an `app/api/` directory. For example, `app/api/machine_events.py` in S1 defines the `POST /machine-events` endpoint as `async def ingest_machine_event(body: MachineStateEventCreate, db: AsyncSession = Depends(get_db))`. FastAPI reads the `MachineStateEventCreate` type annotation and validates the JSON body against it before calling the function. If validation fails, FastAPI returns HTTP 422 automatically.
 
 **Concrete code example:** The `downtime_reason_code` field validator in `MachineStateEventCreate` (S1 schemas) uses a Pydantic `@field_validator`:
 ```python
@@ -260,7 +260,7 @@ This runs before the route handler is called. The test `test_ingest_downtime_cod
 
 **Simple explanation:** PostgreSQL stores data in tables with rows and columns, with strict rules about what data is valid (types, constraints, foreign keys). SQLAlchemy is a Python library that lets you write Python classes that map to those tables, and execute queries using Python rather than raw SQL strings. The async variant uses `await` so the Python event loop is not blocked while waiting for the database.
 
-**Where it appears in FactoryPulse:** Each service defines its models in `app/models/`. For example, in S1, `app/models/machine_event.py` defines a `MachineEvent` SQLAlchemy class with `__tablename__ = "machine_events"`. The `app/database.py` in each service creates the `AsyncSession` factory using `create_async_engine` with the `postgresql+asyncpg` dialect.
+**Where it appears in Shop Floor:** Each service defines its models in `app/models/`. For example, in S1, `app/models/machine_event.py` defines a `MachineEvent` SQLAlchemy class with `__tablename__ = "machine_events"`. The `app/database.py` in each service creates the `AsyncSession` factory using `create_async_engine` with the `postgresql+asyncpg` dialect.
 
 **Concrete code example:** The machine state upsert in S1's `ingest_machine_event` uses a PostgreSQL-specific insert:
 ```python
@@ -282,7 +282,7 @@ This is a single SQL `INSERT ... ON CONFLICT (machine_id) DO UPDATE` statement �
 
 **Simple explanation:** When you change your database schema (add a column, create a table), you need a controlled, versioned way to apply that change to every environment (dev, staging, production) without losing data. Alembic tracks each schema change as a numbered Python script with an `upgrade()` and a `downgrade()` function.
 
-**Where it appears in FactoryPulse:** Each service has an `alembic/versions/` directory. S1 has `0001_initial.py` (creates `outbox_events`) and `0002_business_tables.py` (creates `production_lines`, `machines`, `shifts`, `machine_events`, `machine_states`, `downtime_periods`, `machine_severity_config`). S2 has a third migration, `0003_disposition_constraint.py`, which adds the check constraint `ck_nonconformance_disposition_outcome_required` after the initial tables were already created.
+**Where it appears in Shop Floor:** Each service has an `alembic/versions/` directory. S1 has `0001_initial.py` (creates `outbox_events`) and `0002_business_tables.py` (creates `production_lines`, `machines`, `shifts`, `machine_events`, `machine_states`, `downtime_periods`, `machine_severity_config`). S2 has a third migration, `0003_disposition_constraint.py`, which adds the check constraint `ck_nonconformance_disposition_outcome_required` after the initial tables were already created.
 
 **Concrete code example:** `alembic/env.py` in each service defines `run_async_migrations()`:
 ```python
@@ -303,7 +303,7 @@ This uses the same `asyncpg` driver as the application, ensuring the migration c
 
 **Simple explanation:** RabbitMQ is a message broker — a server that accepts messages from producers and routes them to queues where consumers can read them. A topic exchange routes messages by a pattern-matching routing key (like `machine.downtime.started`). A queue is a named buffer where messages wait until a consumer picks them up. Bindings connect exchanges to queues with a routing key pattern.
 
-**Where it appears in FactoryPulse:** `app/messaging/topology.py` in S1 declares the full topology. The exchange `fp.machine.events` is a topic exchange. The queue `fp.intelligence.machine` is bound to it with routing key `machine.#` — the `#` wildcard matches any number of words, so it receives `machine.state.changed`, `machine.downtime.started`, and `machine.downtime.ended`.
+**Where it appears in Shop Floor:** `app/messaging/topology.py` in S1 declares the full topology. The exchange `fp.machine.events` is a topic exchange. The queue `fp.intelligence.machine` is bound to it with routing key `machine.#` — the `#` wildcard matches any number of words, so it receives `machine.state.changed`, `machine.downtime.started`, and `machine.downtime.ended`.
 
 **Concrete code example from topology.py (S1):** The retry queue pattern:
 ```python
@@ -329,7 +329,7 @@ When a message is nacked and routed here, it sits for 5 seconds (TTL), then Rabb
 
 **Simple explanation:** The transactional outbox pattern solves the dual-write problem: you need to update your database AND send a message, but you cannot do both atomically. The solution is to write the message into a table in your own database (the outbox) as part of the same transaction as the business data. A separate worker then reads from that table and sends the message to the broker.
 
-**Where it appears in FactoryPulse:** In S1's `ingest_machine_event` function (`app/api/machine_events.py`), every event that modifies state also inserts rows into `outbox_events` in the same `await db.commit()`. The relay worker is started as an `asyncio.Task` in `lifespan(app)` (`app/main.py`) via `asyncio.create_task(run_relay(...))`.
+**Where it appears in Shop Floor:** In S1's `ingest_machine_event` function (`app/api/machine_events.py`), every event that modifies state also inserts rows into `outbox_events` in the same `await db.commit()`. The relay worker is started as an `asyncio.Task` in `lifespan(app)` (`app/main.py`) via `asyncio.create_task(run_relay(...))`.
 
 **Concrete code example:** The relay's poll function in `app/messaging/relay.py`:
 ```python
@@ -356,7 +356,7 @@ After publishing with publisher confirms, the relay sets `status = "PUBLISHED"` 
 
 **Simple explanation:** In an event-driven system, services communicate by emitting events ("something happened") rather than by calling each other directly. A service that cares about an event subscribes to it and reacts when it arrives. The emitting service does not know or care who is listening.
 
-**Where it appears in FactoryPulse:** S1 never calls S3's API when a machine changes state. Instead, S1 publishes a `machine.state.changed` event to `fp.machine.events`. S3 consumes `fp.intelligence.machine` (bound to `machine.#`), and its handler `handle_machine_state_changed` upserts the `machine_status_snapshots` table. S4 consumes `fp.incident.downtime` (bound to `machine.downtime.#`), and its handler `handle_machine_downtime_started` creates an `Incident` row.
+**Where it appears in Shop Floor:** S1 never calls S3's API when a machine changes state. Instead, S1 publishes a `machine.state.changed` event to `fp.machine.events`. S3 consumes `fp.intelligence.machine` (bound to `machine.#`), and its handler `handle_machine_state_changed` upserts the `machine_status_snapshots` table. S4 consumes `fp.incident.downtime` (bound to `machine.downtime.#`), and its handler `handle_machine_downtime_started` creates an `Incident` row.
 
 **Concrete code example:** S3's `handlers.py` dispatch table:
 ```python
@@ -379,7 +379,7 @@ In `_consume_queue`, the envelope's `event_type` field is used as the key. Unkno
 
 **Simple explanation:** An operation is idempotent if performing it multiple times has the same effect as performing it once. In distributed systems, messages can be delivered more than once (network retries, broker restarts), so handlers must be designed so that processing a duplicate message does not cause duplicate side effects.
 
-**Where it appears in FactoryPulse:** Three places:
+**Where it appears in Shop Floor:** Three places:
 
 1. S1's HTTP layer: `machine_events` table uses `INSERT INTO machine_events ... ON CONFLICT (id) DO NOTHING`. The `id` is the client-supplied `event_id`. If `rowcount == 0`, the handler in `ingest_machine_event` returns immediately.
 
@@ -407,7 +407,7 @@ async def _guard_idempotency(session, event_id: str, event_type: str) -> bool:
 
 **Simple explanation:** When a consumer fails to process a message, it should be retried after a delay rather than lost or immediately retried in a tight loop. A Dead Letter Queue (DLQ) is a final destination for messages that have exhausted all retries. Publisher confirms are a protocol feature where the broker ACKs each message once it is safely stored, so the publisher knows delivery succeeded.
 
-**Where it appears in FactoryPulse:** Each main consumer queue has three retry queues: `.retry.5s`, `.retry.30s`, `.retry.120s`, each with an `x-message-ttl` and an `x-dead-letter-routing-key` pointing back to the main queue. After `MAX_RETRIES = 3`, `_route_to_retry_or_dead` routes to the `.dead` queue bound to the `fp.dead.letter` direct exchange.
+**Where it appears in Shop Floor:** Each main consumer queue has three retry queues: `.retry.5s`, `.retry.30s`, `.retry.120s`, each with an `x-message-ttl` and an `x-dead-letter-routing-key` pointing back to the main queue. After `MAX_RETRIES = 3`, `_route_to_retry_or_dead` routes to the `.dead` queue bound to the `fp.dead.letter` direct exchange.
 
 The outbox relay in S1 and S2 enables publisher confirms on the channel. After calling `await channel.basic_publish(...)`, it awaits the broker ACK. If RabbitMQ returns a nack (message unroutable), the relay catches `MessageProcessError` and immediately marks the outbox row `FAILED`.
 
@@ -440,7 +440,7 @@ async def _route_to_retry_or_dead(channel, message, queue_name, retry_count):
 
 **Simple explanation:** OEE (Overall Equipment Effectiveness) is a manufacturing KPI that measures how effectively a machine is used. It is the product of three ratios: Availability (how much of the planned time was the machine actually running), Performance (how fast the machine ran compared to its theoretical maximum speed), and Quality (what fraction of output was good). A perfect OEE is 100%, meaning the machine ran all planned time, at full speed, with no defects. A world-class OEE is typically 85%.
 
-**Where it appears in FactoryPulse:** `app/oee.py` in S3 contains the `compute_oee` function. The analytics API in `app/api/analytics.py` calls it in `get_machine_oee` and `get_line_oee`.
+**Where it appears in Shop Floor:** `app/oee.py` in S3 contains the `compute_oee` function. The analytics API in `app/api/analytics.py` calls it in `get_machine_oee` and `get_line_oee`.
 
 **Concrete code example (exact formulas):**
 ```
@@ -467,7 +467,7 @@ oee          = availability * performance * quality
 
 **Simple explanation:** Docker packages an application and all its dependencies into an image — a snapshot that can run identically on any machine. A container is a running instance of an image. Docker Compose is a tool that runs multiple containers together, connecting them through a shared virtual network, and manages their startup order.
 
-**Where it appears in FactoryPulse:** `docker-compose.yml` defines 8 services. The `postgres` service uses `image: postgres:16-alpine` and mounts `./scripts/init-databases.sh` as an init script. The application services use `build: context: .` with a `Dockerfile` path. The `gateway` service uses `image: nginx:1.27-alpine` and mounts `./gateway/nginx.conf` as a read-only volume.
+**Where it appears in Shop Floor:** `docker-compose.yml` defines 8 services. The `postgres` service uses `image: postgres:16-alpine` and mounts `./scripts/init-databases.sh` as an init script. The application services use `build: context: .` with a `Dockerfile` path. The `gateway` service uses `image: nginx:1.27-alpine` and mounts `./gateway/nginx.conf` as a read-only volume.
 
 **Concrete code example from `docker-compose.yml` (S1 healthcheck):**
 ```yaml
@@ -492,7 +492,7 @@ The dev override file `docker-compose.override.yml` volume-mounts `./services/pr
 
 **Simple explanation:** Kubernetes (K8s) is a container orchestration platform. It runs containers (grouped into Pods), restarts them if they crash (Deployments), exposes them on a stable network address (Services), stores credentials securely (Secrets), provides non-secret configuration (ConfigMaps), and attaches persistent storage (PersistentVolumeClaims).
 
-**Where it appears in FactoryPulse:** The `k8s/` directory contains manifests for postgres, rabbitmq, gateway, and production-service. The `k8s/namespace.yaml` creates the `factorypulse` namespace. The `k8s/secret.yaml` stores the five database passwords and the RabbitMQ password as opaque secrets (base64-encoded). The `k8s/configmap.yaml` stores non-sensitive config like `RABBITMQ_HOST=rabbitmq` and `LOG_LEVEL=INFO`.
+**Where it appears in Shop Floor:** The `k8s/` directory contains manifests for postgres, rabbitmq, gateway, and production-service. The `k8s/namespace.yaml` creates the `factorypulse` namespace. The `k8s/secret.yaml` stores the five database passwords and the RabbitMQ password as opaque secrets (base64-encoded). The `k8s/configmap.yaml` stores non-sensitive config like `RABBITMQ_HOST=rabbitmq` and `LOG_LEVEL=INFO`.
 
 **Concrete code example from the production-service Deployment:**
 ```yaml
@@ -523,7 +523,7 @@ The liveness probe calls `/health` (always returns 200 if the process is alive).
 
 **Simple explanation:** React is a JavaScript library for building user interfaces as a tree of components. Each component is a function that returns HTML-like JSX. TypeScript adds static types to JavaScript, so the editor and compiler catch type errors before the code runs. The frontend fetches data from the backend APIs using the browser's `fetch` API, wrapped in custom hooks.
 
-**Where it appears in FactoryPulse:** `src/api/client.ts` defines the `request<T>` function that wraps `fetch`, parses errors, and returns typed responses. `src/hooks/useApi.ts` defines `useApi<T>(loader, deps)` which manages loading/error/data state for any API call, and `usePolling<T>(loader, intervalMs, deps)` which re-calls the loader on a timer.
+**Where it appears in Shop Floor:** `src/api/client.ts` defines the `request<T>` function that wraps `fetch`, parses errors, and returns typed responses. `src/hooks/useApi.ts` defines `useApi<T>(loader, deps)` which manages loading/error/data state for any API call, and `usePolling<T>(loader, intervalMs, deps)` which re-calls the loader on a timer.
 
 **Concrete code example from `src/hooks/useApi.ts`:**
 ```typescript
@@ -679,7 +679,7 @@ This is tested in `test_add_corrective_action_to_closed_incident` in `tests/test
 
 **Q11. What is a topic exchange and how is it used here?**
 
-A topic exchange routes messages based on a routing key that uses dot-separated words. The key can contain wildcards: `*` matches exactly one word, `#` matches zero or more words. In FactoryPulse, the exchange `fp.machine.events` receives messages with keys like `machine.state.changed`, `machine.downtime.started`, `machine.downtime.ended`. S3's queue `fp.intelligence.machine` is bound with `machine.#` — it receives all three. S4's queue `fp.incident.downtime` is bound with `machine.downtime.#` — it receives only the two downtime events, not `machine.state.changed`.
+A topic exchange routes messages based on a routing key that uses dot-separated words. The key can contain wildcards: `*` matches exactly one word, `#` matches zero or more words. In Shop Floor, the exchange `fp.machine.events` receives messages with keys like `machine.state.changed`, `machine.downtime.started`, `machine.downtime.ended`. S3's queue `fp.intelligence.machine` is bound with `machine.#` — it receives all three. S4's queue `fp.incident.downtime` is bound with `machine.downtime.#` — it receives only the two downtime events, not `machine.state.changed`.
 
 **Q12. Why is `SELECT ... FOR UPDATE SKIP LOCKED` used in the outbox relay?**
 

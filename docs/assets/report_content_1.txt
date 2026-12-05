@@ -1,0 +1,156 @@
+=== ABSTRACT ===
+
+ShopFloor is an event-driven microservices platform for manufacturing operations management, developed as the capstone project for the Scalable Services course. The system comprises four independent application microservices — Production Machine Service, Quality Inspection Service, Operations Intelligence Service, and Incident Corrective Action Service — each with its own PostgreSQL database, communicating asynchronously through RabbitMQ topic exchanges. The platform addresses the core operational concerns of a manufacturing facility: real-time machine state tracking and downtime measurement, quality inspection batch management with non-conformance disposition workflows, Overall Equipment Effectiveness (OEE) computation, and structured incident response with corrective actions.
+
+The technical approach employs the transactional outbox pattern in the two event-publishing services to guarantee at-least-once delivery without distributed transactions, combined with idempotent consumers in the two event-consuming services to suppress duplicates. The backend stack uses Python 3.12, FastAPI, and SQLAlchemy 2.0 async throughout; the frontend is a React 19 TypeScript single-page application served through an NGINX API gateway. The complete system is deployable as a single Docker Compose stack and additionally as 25 Kubernetes manifests targeting Minikube. A test suite of 93 automated tests — spanning per-service unit and integration tests plus end-to-end cross-service workflow tests — passes in full, demonstrating correctness of event propagation, OEE calculation logic, incident lifecycle transitions, and idempotency guarantees.
+
+=== 1. INTRODUCTION ===
+
+=== 1.1 BACKGROUND ===
+
+Manufacturing operations management has grown substantially more data-intensive over the past two decades. Modern production facilities generate continuous streams of machine telemetry, quality inspection records, shift production counts, and maintenance events. Manufacturing Execution Systems (MES) exist to capture, correlate, and present this information in forms that allow production engineers and operations managers to act in near-real time. A traditional MES is typically a tightly integrated, vendor-supplied monolith that connects directly to programmable logic controllers (PLCs) on the shop floor and exposes a centralised reporting layer. While such systems deliver proven value, their monolithic architecture creates well-documented challenges: schema changes in one domain ripple across unrelated modules, independent scaling of high-throughput subsystems is impractical, and the deployment cadence of any component is constrained by the release cycle of the whole.
+
+The Scalable Services course addresses precisely these architectural tensions. It provides theoretical grounding and practical exposure to distributed systems patterns — service decomposition, asynchronous messaging, fault isolation, and container orchestration — that are increasingly adopted in industrial software. Cloud-native manufacturing platforms and Industrial Internet of Things (IIoT) reference architectures from industry bodies such as the Open Manufacturing Platform and ISA-95 now explicitly recommend event-driven microservices as a foundation for scalable, interoperable factory software. ShopFloor was conceived within this context: to apply the patterns studied in the course to a realistic manufacturing operations scenario, producing a fully functional, testable, and deployable system that demonstrates each pattern under academic conditions.
+
+=== 1.2 PROBLEM STATEMENT ===
+
+Contemporary manufacturing operations face four tightly coupled yet functionally distinct concerns. First, every machine on a production line transitions between operational states — running, idle, stopped, or faulted — and those transitions must be recorded and correlated with production counts to compute meaningful utilisation metrics such as OEE. Second, every part or batch produced must be inspected; defects raise non-conformance records that require structured disposition workflows before affected material can be released or scrapped. Third, significant machine faults and quality non-conformances must trigger formal incident investigations with assigned corrective actions, audit trails, and lifecycle tracking. Fourth, all of these data streams must be aggregated into analytical views — downtime Pareto charts, OEE trend lines, open incident counts — so that operations management can prioritise interventions. In a monolithic application these four domains share a database schema and a process boundary; a failure or high-load event in the quality inspection module can degrade the incident management module, and a schema migration in the machine events domain requires redeploying the entire application.
+
+An event-driven microservices architecture dissolves these couplings. Each domain is implemented as an independently deployable service with its own schema, its own release cycle, and its own scaling profile. Inter-domain communication occurs through durable, broker-mediated events rather than synchronous cross-module function calls, so a temporary failure in one service does not propagate synchronous errors to its dependents. The transactional outbox pattern guarantees that domain state changes and their associated event publications are atomic with respect to the originating database, eliminating the dual-write consistency hazard that would otherwise require a distributed transaction coordinator. ShopFloor was built to demonstrate that these patterns, when applied cohesively, yield a system that is simultaneously more resilient, more independently evolvable, and no more complex to operate than a comparable monolith.
+
+=== 1.3 PROJECT OBJECTIVES ===
+
+1. Implement four independently deployable microservices — Production Machine Service, Quality Inspection Service, Operations Intelligence Service, and Incident Corrective Action Service — each with its own dedicated PostgreSQL database schema and isolated codebase.
+
+2. Implement the transactional outbox pattern in the two event-originating services (S1 and S2) so that domain entity writes and their associated RabbitMQ event publications are atomic with respect to the originating database transaction, with exponential-backoff retry and dead-letter handling.
+
+3. Implement idempotent event consumers in the two event-consuming services (S3 and S4) using a processed-events table written in the same transaction as the resulting domain entity, ensuring exactly-once effective processing under at-least-once delivery.
+
+4. Design and implement a RabbitMQ messaging topology comprising TOPIC exchanges, per-consumer durable queues, three-tier retry queues with TTL-based redelivery, and a dead-letter exchange, providing fault-tolerant asynchronous integration between all four services.
+
+5. Compute the ISO-standard Overall Equipment Effectiveness metric from first principles in the intelligence service, handling partial data conditions (missing ideal cycle time, zero production count, zero planned time) with explicit data-quality classification rather than silent zeroes.
+
+6. Implement a complete incident and corrective action management lifecycle — including automated incident creation from machine fault and quality non-conformance events, state machine transitions, corrective action tracking, and an append-only audit history — within S4.
+
+7. Build a React 19 TypeScript single-page application with twelve route-rendered page components across six functional areas (Production, Quality, Intelligence, Incidents, Simulator, and Dashboard), served through an NGINX API gateway that proxies all backend traffic, providing a usable operations interface for all four service domains.
+
+8. Achieve a fully reproducible deployment via Docker Compose for development and via 25 Kubernetes manifests targeting Minikube for production-like validation, with 93 automated tests spanning unit, integration, and end-to-end layers all passing against the final codebase.
+
+=== 1.4 SCOPE ===
+
+ShopFloor is scoped to a software-only, local-deployment academic demonstration. In scope are: all four backend microservices with their REST APIs, database schemas, outbox/consumer infrastructure, and Alembic-managed migrations; a RabbitMQ broker with a fully declared topology; a React frontend covering all operational domains; an NGINX gateway; a machine event simulator page for generating test traffic without physical hardware; Docker Compose orchestration for the complete eight-container stack; 25 Kubernetes manifests for Minikube deployment; and 93 automated tests covering unit, integration, and end-to-end scenarios. Explicitly out of scope are: integration with real shop-floor hardware or PLC/SCADA systems; connection to enterprise systems such as SAP ERP or any MES vendor platform; deployment to a cloud provider or remote server; user authentication, authorisation, or multi-tenancy; production-grade observability infrastructure (distributed tracing, centralised log aggregation, alerting); data persistence across container teardown beyond what Docker named volumes provide; and any concern that would require the system to meet regulatory or industrial safety standards. The project is an academic exercise demonstrating distributed systems patterns; it is not intended for use in a live manufacturing environment.
+
+=== 2. REQUIREMENTS ANALYSIS ===
+
+=== 2.1 FUNCTIONAL REQUIREMENTS ===
+
+1. The system shall allow operators to create, read, update, and delete production lines via a REST API, with each line identified by a unique name and an active status flag.
+
+2. The system shall allow operators to create, read, update, and delete machines within production lines via a REST API, with each machine recording its line association, model, and current operational state.
+
+3. The system shall accept machine state transition events submitted by external clients (or the simulator), persisting the event and updating the machine's current state atomically.
+
+4. The system shall detect and record downtime periods when a machine transitions into a non-running state, automatically closing the period when the machine returns to a running state.
+
+5. The system shall publish machine state change and downtime start events to the message broker using the transactional outbox pattern, ensuring no event is lost on application restart.
+
+6. The system shall allow operators to create and manage quality inspection batches, each associated with a production line, with batch status progressing from PENDING through IN_PROGRESS to COMPLETE.
+
+7. The system shall allow inspectors to submit individual inspection records within a batch, recording measurements, pass/fail outcomes, and defect codes.
+
+8. The system shall allow inspectors to raise non-conformance records with severity classification (CRITICAL, MAJOR, MINOR, OBSERVATION) and manage their lifecycle from OPEN through UNDER_REVIEW to DISPOSITIONED with an explicit disposition outcome.
+
+9. The system shall publish non-conformance raised events to the message broker using the transactional outbox pattern.
+
+10. The system shall compute OEE (Availability, Performance, Quality, and composite OEE score) for a specified machine over a specified time window, classifying the result as FULL, PARTIAL, or UNAVAILABLE based on data completeness.
+
+11. The system shall provide downtime analytics aggregated by machine and by production line, including total downtime duration and downtime frequency per reason code.
+
+12. The system shall automatically create an incident of type MACHINE_DOWNTIME when a machine downtime started event is received, using an idempotency key to prevent duplicate incident creation on message redelivery.
+
+13. The system shall automatically create an incident of type QUALITY_NC when a non-conformance raised event is received, using the same idempotency mechanism.
+
+14. The system shall allow operators to transition incidents through the OPEN → INVESTIGATING → RESOLVED → CLOSED lifecycle, attach corrective actions, and update corrective action status. Incidents are created automatically when machine fault or quality non-conformance events are received; there is no manual incident creation endpoint.
+
+15. The system shall maintain an append-only audit history entry for every incident state transition, recording the previous state, the new state, the reason, and a timestamp.
+
+16. The system shall provide a simulator interface that allows the user to submit synthetic machine state change events and quality inspection records to exercise the full event-driven pipeline without physical hardware.
+
+17. The system shall expose a dashboard page aggregating real-time summary metrics — active machines, open incidents, recent non-conformances — sourced from multiple backend services via the API gateway.
+
+18. All services shall expose a health check endpoint returning HTTP 200 when the service and its database connection are operational.
+
+=== 2.2 NON-FUNCTIONAL REQUIREMENTS ===
+
+1. Fault tolerance: each microservice shall be configured with Docker restart policy restart: unless-stopped so that transient startup failures or database connection errors result in automatic container restart without operator intervention.
+
+2. Message durability: all RabbitMQ exchanges and queues shall be declared as durable, and all published messages shall carry the persistent delivery mode, ensuring no events are lost across a broker restart.
+
+3. At-least-once delivery with idempotency: the messaging infrastructure shall guarantee at-least-once delivery via durable queues and publisher confirms; consuming services shall suppress duplicate processing using a processed-events table written in the same database transaction as the resulting domain entity.
+
+4. Database isolation: each microservice shall own exactly one PostgreSQL database with its own credentials; no service shall read from or write to another service's database schema.
+
+5. Automated test coverage: the project shall include automated tests at three levels — per-service unit/integration tests using pytest-asyncio, frontend component tests using Vitest, and end-to-end cross-service HTTP workflow tests — with all 93 tests passing against the final codebase.
+
+6. Reproducible local deployment: the entire eight-container system shall be launchable with a single docker compose up --build command and shall reach a fully operational state within two minutes on a development machine with Docker installed.
+
+7. Container orchestration readiness: the system shall additionally be deployable on Kubernetes via kubectl apply -f k8s/ targeting Minikube, demonstrating production-like orchestration without modification to application code.
+
+8. Service discoverability: within the Docker Compose network, services shall resolve each other exclusively by container hostname (e.g., fp_postgres, fp_rabbitmq) with no hardcoded IP addresses, ensuring portability across developer machines.
+
+9. API consistency: all service APIs shall return JSON-encoded responses, use standard HTTP status codes (200, 201, 204, 400, 404, 422, 500), and validate request bodies using Pydantic schemas with descriptive error messages on validation failure.
+
+10. Observability: each service shall emit structured log lines to stdout covering startup events, database connection state, incoming request paths, event publication outcomes, and consumer processing results, sufficient to diagnose common failure modes from container log output alone.
+
+11. Throughput adequacy: the RabbitMQ consumer prefetch count shall be set to 10 and messages shall be acknowledged only after a successful database commit, providing a basic backpressure mechanism appropriate for the academic demonstration load.
+
+12. Schema migration safety: all database schema changes shall be managed via Alembic versioned migration scripts, ensuring the schema can be evolved and rolled back in a controlled manner without manual SQL intervention.
+
+=== 2.3 CONSTRAINTS AND ASSUMPTIONS ===
+
+ShopFloor operates under a set of academic and practical constraints that bound the design space. The entire system runs on a single developer machine without access to cloud infrastructure, a managed database service, or dedicated message broker hardware; resource allocation is therefore constrained by the host laptop's available CPU and memory. No real manufacturing hardware, PLC, SCADA system, or industrial network is available, so all machine events are generated through a software simulator. Because the project is an academic submission rather than a commercial product, no authentication or authorisation layer is implemented — all API endpoints are open within the Docker network — and no transport security (TLS) is configured. It is assumed that all eight containers run co-located on one host, that the Docker Compose internal network provides sufficient isolation, that the scenario data (machine names, batch identifiers, non-conformance codes) is representative but not sourced from a real facility, and that the system will be evaluated by reviewers who have Docker and optionally Minikube installed on a compatible host operating system.
+
+=== 3. TECHNOLOGY STACK ===
+
+=== 3.1 TECHNOLOGIES AND FRAMEWORKS ===
+
+| Technology | Version | Role | Reason for Selection |
+|---|---|---|---|
+| Python | 3.12 | Backend language for all four microservices | Mature async support, extensive ecosystem for web and data workloads, ubiquitous in academic and industry ML/data contexts |
+| FastAPI | 0.115 | ASGI web framework for all service REST APIs | Native async/await support, automatic OpenAPI schema generation, Pydantic integration, high performance |
+| SQLAlchemy | 2.0 | ORM and query layer for all four services | Fully async API in 2.0, type-annotated models, compatible with asyncpg driver |
+| asyncpg | 0.30 | Async PostgreSQL driver | Highest-performance async PostgreSQL driver for Python, required by SQLAlchemy async engine |
+| aio-pika | 9.5 | Async AMQP client for RabbitMQ | Idiomatic asyncio-native RabbitMQ library, supports publisher confirms and message properties |
+| Alembic | 1.14 | Database schema migration tool | Versioned, reversible migrations; integrates directly with SQLAlchemy model definitions |
+| PostgreSQL | 16-alpine | Relational database for all four services | ACID transactions required by outbox pattern; relational model fits structured manufacturing data |
+| RabbitMQ | 3.13-management-alpine | Message broker for all inter-service events | AMQP protocol, topic exchanges, management UI, TTL-based retry queues, dead-letter exchange support |
+| Pydantic | 2.x (via FastAPI) | Request/response schema validation and serialisation | Compile-time and runtime type safety, automatic validation error responses, used for EventEnvelope |
+| pytest-asyncio | latest | Async test runner for backend services | Required to test async FastAPI routes and SQLAlchemy async sessions in a pytest context |
+| React | 19 | Frontend SPA framework | Component model fits multi-page operations dashboard; large ecosystem; course-relevant |
+| TypeScript | latest (via Vite) | Static typing for frontend | Type safety across API response shapes and component props; reduces runtime errors |
+| Vite | 8 | Frontend build tool and dev server | Extremely fast HMR, native ESM, straightforward React+TypeScript template |
+| Recharts | 3 | Charting library for OEE and downtime visualisations | React-native, declarative API, composable chart components, adequate for academic dashboard |
+| React Router | 7 | Client-side routing for the SPA | Standard React routing library; v7 data router API aligns with multi-page operations UI |
+| Node.js | 22-alpine | Build environment for frontend container | LTS release; alpine image minimises final image size; only used at build time |
+| NGINX | 1.27-alpine | API gateway and frontend static file server | Lightweight reverse proxy; location-block routing maps /api/service/ paths to service containers |
+| Docker Compose | v2 | Local multi-container orchestration | Single-command reproducible stack startup; standard tool in the course's deployment context |
+| Kubernetes / Minikube | 1.31 (Minikube) | Production-like container orchestration | Demonstrates K8s Deployment, Service, ConfigMap, and PersistentVolumeClaim resources on local cluster |
+| Vitest | latest | Frontend component test runner | Native Vite integration, Jest-compatible API, fast execution for the 14 component tests |
+
+=== 3.2 JUSTIFICATION FOR KEY TECHNOLOGY CHOICES ===
+
+FastAPI with asyncio: FastAPI was selected as the web framework for all four backend services because its native support for Python's async/await concurrency model aligns directly with the I/O-bound nature of microservice workloads — a service that is simultaneously waiting on a PostgreSQL query and an aio-pika publish call can interleave those waits on a single thread rather than blocking. Beyond concurrency, FastAPI's integration with Pydantic provides automatic request body validation and descriptive 422 error responses with zero boilerplate, and its OpenAPI schema auto-generation produces interactive API documentation for each service at /docs, which was valuable during development and integration testing.
+
+PostgreSQL over a NoSQL alternative: PostgreSQL was chosen over document stores or key-value databases because the transactional outbox pattern — the core reliability mechanism in S1 and S2 — depends on writing the outbox event row and the business entity row in a single ACID database transaction. A document store that does not support multi-document transactions would require a two-phase approach and reintroduce the dual-write hazard the outbox pattern exists to eliminate. The structured, relational nature of manufacturing data (machines belong to lines, inspection records belong to batches, corrective actions belong to incidents) also maps naturally to a relational schema with enforced foreign key constraints, providing data integrity guarantees that would need to be re-implemented in application code with a schema-less store.
+
+RabbitMQ over Apache Kafka: RabbitMQ was selected as the message broker in preference to Kafka because its operational model — broker-routed, queue-per-consumer, explicit acknowledgement — matches the requirements of this system more directly than Kafka's log-based, consumer-offset model. The TTL-based retry queue pattern used in ShopFloor (three retry queues with 5 s, 30 s, and 120 s delays, each routing failed messages back to the main queue via a dead-letter exchange) is a first-class capability in AMQP; replicating it in Kafka would require a separate retry topic per delay tier and a consumer that re-publishes messages on failure. The RabbitMQ management UI (accessible at port 15672) was also valuable during development for inspecting queue depths, dead-letter accumulation, and exchange bindings, reducing the need for custom observability tooling in an academic context.
+
+SQLAlchemy 2.0 async: SQLAlchemy 2.0 introduced a fully asynchronous ORM API (AsyncSession, AsyncEngine) that works with asyncpg without synchronous blocking calls. The 2.0 API also introduced the unified select() / insert() / update() statement style and type-annotated Mapped[] model columns, which provide editor autocompletion and static analysis coverage over all database interactions. This was important for a project with four separate schema domains, as mismatched column references were caught at the Python type-checking layer rather than at runtime.
+
+Alembic for schema migrations: Alembic provides version-controlled, reversible database migrations that are expressed as Python scripts and driven by SQLAlchemy's metadata. Using Alembic ensured that the schema could be evolved iteratively throughout development without manually dropping and recreating tables, and that a reviewer can reproduce the exact schema state from a fresh database by running alembic upgrade head in each service container. This aligns with the reproducibility requirement and mirrors production-grade database management practice.
+
+React with TypeScript: React was selected for the frontend because its component model and unidirectional data flow are well-suited to a dashboard application where multiple pages share stateful API data. TypeScript was added to React to provide compile-time type checking over the shapes of API responses, component props, and routing parameters; without static types, the number of API response fields across four services and thirteen routes would create a significant surface area for runtime attribute errors. The combination of Vite 8 as the build tool and React Router 7 as the client-side router provided a modern, fast development experience with hot module replacement and type-safe route parameters.
+
+Docker Compose: Docker Compose was used to define and run the complete eight-container stack — four services, one database, one broker, one gateway, one frontend — as a single declarative YAML file. This satisfies the reproducibility non-functional requirement: any reviewer with Docker installed can run docker compose up --build and obtain a fully operational system without manual database provisioning, broker configuration, or service startup ordering. Docker Compose's depends_on with health check conditions was used to enforce startup order (services wait for the database and broker to be healthy before attempting connection), eliminating a class of race-condition failures that would otherwise require manual restarts.
+
+Kubernetes with Minikube: The 25 Kubernetes manifests provide a second, production-analogous deployment path that exercises K8s concepts — Deployments, Services, ConfigMaps, PersistentVolumeClaims, and an Ingress resource — without requiring a cloud account. Deploying on Minikube demonstrates that the application is not Docker-Compose-specific: the same container images run correctly under a container orchestration platform that handles pod scheduling, declarative desired-state reconciliation, and horizontal scaling. This satisfies a key learning objective of the Scalable Services course — demonstrating that an application is designed for the container orchestration tier, not merely containerised.

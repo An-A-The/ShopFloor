@@ -19,10 +19,14 @@ from app.schemas import (
     NonconformanceCreate,
     NonconformanceResponse,
 )
+from fp_auth.jwt import require_scope
 
 router = APIRouter(prefix="/inspection-batches", tags=["Inspection Batches"])
 
-EXCHANGE = "fp.quality.events"
+_read = Depends(require_scope("quality:read"))
+_write = Depends(require_scope("quality:write"))
+
+EXCHANGE = "sf.quality.events"
 ROUTING_KEY_INSPECTION = "quality.inspection.completed"
 ROUTING_KEY_NC_RAISED = "quality.nonconformance.raised"
 ROUTING_KEY_NC_TRANSITIONED = "quality.nonconformance.transitioned"
@@ -36,6 +40,7 @@ ROUTING_KEY_NC_TRANSITIONED = "quality.nonconformance.transitioned"
 )
 async def create_inspection_batch(
     body: InspectionBatchCreate,
+    _: object = _write,
     db: AsyncSession = Depends(get_db),
 ) -> InspectionBatchResponse:
     batch = InspectionBatch(**body.model_dump())
@@ -57,6 +62,7 @@ async def list_inspection_batches(
     status_filter: str | None = Query(None, alias="status"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    _: object = _read,
     db: AsyncSession = Depends(get_db),
 ) -> InspectionBatchListResponse:
     base_q = select(InspectionBatch)
@@ -98,6 +104,7 @@ async def list_inspection_batches(
 )
 async def get_inspection_batch(
     batch_id: uuid.UUID,
+    _: object = _read,
     db: AsyncSession = Depends(get_db),
 ) -> InspectionBatchResponse:
     row = await db.get(InspectionBatch, batch_id)
@@ -115,6 +122,7 @@ async def get_inspection_batch(
 async def submit_inspection_result(
     batch_id: uuid.UUID,
     body: InspectionResultCreate,
+    _: object = _write,
     db: AsyncSession = Depends(get_db),
 ) -> InspectionRecordResponse:
     batch = await db.get(InspectionBatch, batch_id)
@@ -185,6 +193,7 @@ async def submit_inspection_result(
 )
 async def close_inspection_batch(
     batch_id: uuid.UUID,
+    _: object = _write,
     db: AsyncSession = Depends(get_db),
 ) -> InspectionBatchResponse:
     batch = await db.get(InspectionBatch, batch_id)
@@ -213,6 +222,7 @@ nc_router = APIRouter(prefix="/nonconformances", tags=["Nonconformances"])
 async def raise_nonconformance(
     record_id: uuid.UUID,
     body: NonconformanceCreate,
+    _: object = _write,
     db: AsyncSession = Depends(get_db),
 ) -> NonconformanceResponse:
     record = await db.get(InspectionRecord, record_id)
@@ -277,6 +287,7 @@ async def raise_nonconformance(
 )
 async def get_nonconformance(
     nc_id: uuid.UUID,
+    _: object = _read,
     db: AsyncSession = Depends(get_db),
 ) -> NonconformanceResponse:
     row = await db.get(NonconformanceRecord, nc_id)
@@ -293,6 +304,7 @@ async def get_nonconformance(
 async def transition_nonconformance(
     nc_id: uuid.UUID,
     body: NCTransitionRequest,
+    _: object = _write,
     db: AsyncSession = Depends(get_db),
 ) -> NonconformanceResponse:
     nc = await db.get(NonconformanceRecord, nc_id)
@@ -360,6 +372,7 @@ async def list_nonconformances(
     status_filter: str | None = Query(None, alias="status"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
+    _: object = _read,
     db: AsyncSession = Depends(get_db),
 ) -> list[NonconformanceResponse]:
     q = select(NonconformanceRecord)

@@ -1,0 +1,47 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: production-service
+    static_configs:
+      - targets: ['production-service:8001']
+        labels:
+          service: production-service
+
+  - job_name: quality-service
+    static_configs:
+      - targets: ['quality-service:8002']
+        labels:
+          service: quality-service
+
+  - job_name: intelligence-service
+    static_configs:
+      - targets: ['intelligence-service:8003']
+        labels:
+          service: intelligence-service
+
+  - job_name: incident-service
+    static_configs:
+      - targets: ['incident-service:8004']
+        labels:
+          service: incident-service
+
+  - job_name: alert-service
+    static_configs:
+      - targets: ['alert-service:8005']
+        labels:
+          service: alert-service
+
+  - job_name: auth-service
+    static_configs:
+      - targets: ['auth-service:8006']
+        labels:
+          service: auth-service
+
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ['rabbitmq:15692']
+        labels:
+          service: rabbitmq
+    metrics_path: /metrics

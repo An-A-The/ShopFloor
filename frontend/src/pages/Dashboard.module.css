@@ -1,85 +1,108 @@
 .kpiRow {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 16px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 24px;
 }
+@media (max-width: 1100px) { .kpiRow { grid-template-columns: repeat(2, 1fr); } }
 
 .grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
-  margin-bottom: 20px;
+}
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+/* ── Section panel ───────────────────────────────────────────────── */
+.panel {
+  background: var(--sf-surface);
+  border: 1px solid var(--sf-border);
+  border-radius: var(--sf-radius-lg);
+  display: flex;
+  flex-direction: column;
 }
 
-@media (max-width: 768px) {
-  .grid { grid-template-columns: 1fr; }
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--sf-border);
 }
 
-.sectionTitle {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--fp-text-primary);
-  margin: 0 0 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.4px;
+.panelTitle {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sf-text-secondary);
+  letter-spacing: 0;
 }
 
-.lineList, .incidentList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.panelBody {
+  flex: 1;
+  padding: 4px 0;
+}
 
+.panelFoot {
+  padding: 10px 18px;
+  border-top: 1px solid var(--sf-border);
+}
+
+.footLink {
+  font-size: 12px;
+  color: var(--sf-text-muted);
+  cursor: pointer;
+  transition: color 0.1s;
+  background: none;
+  border: none;
+  padding: 0;
+}
+.footLink:hover { color: var(--sf-text-secondary); }
+
+/* ── Line rows ───────────────────────────────────────────────────── */
 .lineItem {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding: 8px 10px;
-  border-radius: var(--fp-radius);
+  align-items: baseline;
+  padding: 9px 18px;
   cursor: pointer;
   transition: background 0.1s;
+  gap: 16px;
 }
-.lineItem:hover { background: var(--fp-blue-100); }
+.lineItem:hover { background: rgba(255,255,255,0.03); }
 
-.lineName { font-size: 13.5px; font-weight: 500; color: var(--fp-text-primary); }
-.lineMeta { font-size: 12px; color: var(--fp-text-muted); }
+.lineName {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sf-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
 
+.lineDesc {
+  font-size: 12px;
+  color: var(--sf-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+  text-align: right;
+}
+
+/* ── Incident rows ───────────────────────────────────────────────── */
 .incidentItem {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 8px 10px;
-  border-radius: var(--fp-radius);
+  padding: 10px 18px;
   cursor: pointer;
-  border-left: 3px solid var(--fp-border);
-  margin-bottom: 4px;
   transition: background 0.1s;
+  border-bottom: 1px solid var(--sf-border-light);
 }
-.incidentItem:hover { background: var(--fp-blue-100); }
+.incidentItem:last-child { border-bottom: none; }
+.incidentItem:hover { background: rgba(255,255,255,0.03); }
 
-.incidentTop { display: flex; gap: 6px; }
-.incidentTitle { font-size: 13px; font-weight: 500; color: var(--fp-text-primary); }
-.incidentMeta { font-size: 11px; color: var(--fp-text-muted); }
-
-.quickLinks { margin-top: 4px; }
-
-.linkGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 12px;
-  margin-top: 10px;
-}
-
-.linkCard {
-  background: var(--fp-surface);
-  border: 1px solid var(--fp-border);
-  border-radius: var(--fp-radius);
-  padding: 16px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  transition: box-shadow 0.15s, border-color 0.15s;
-}
-.linkCard:hover { box-shadow: var(--fp-shadow-md); border-color: var(--fp-blue-600); }
-
-.linkIcon { font-size: 24px; margin-bottom: 4px; }
-.linkLabel { font-size: 13.5px; font-weight: 600; color: var(--fp-text-primary); }
-.linkDesc { font-size: 12px; color: var(--fp-text-muted); }
+.incidentBadges { display: flex; gap: 5px; }
+.incidentTitle  { font-size: 13px; font-weight: 500; color: var(--sf-text-primary); line-height: 1.3; }
+.incidentMeta   { font-size: 11px; color: var(--sf-text-muted); }

@@ -1,4 +1,4 @@
-"""Declare the full FactoryPulse RabbitMQ topology.
+"""Declare the full ShopFloor RabbitMQ topology.
 
 All services declare the same topology on startup since declarations are
 idempotent — a re-declaration with the same parameters is a no-op.
@@ -12,17 +12,17 @@ import aio_pika
 log = logging.getLogger(__name__)
 
 # ── Exchange names ─────────────────────────────────────────────────────────────
-MACHINE_EXCHANGE = "fp.machine.events"
-QUALITY_EXCHANGE = "fp.quality.events"
-DEAD_EXCHANGE = "fp.dead.letter"
+MACHINE_EXCHANGE = "sf.machine.events"
+QUALITY_EXCHANGE = "sf.quality.events"
+DEAD_EXCHANGE = "sf.dead.letter"
 
 # ── Consumer queue definitions ─────────────────────────────────────────────────
 # (name, exchange, routing_key)
 CONSUMER_QUEUES = [
-    ("fp.intelligence.machine", MACHINE_EXCHANGE, "machine.#"),
-    ("fp.intelligence.quality", QUALITY_EXCHANGE, "quality.#"),
-    ("fp.incident.downtime", MACHINE_EXCHANGE, "machine.downtime.#"),
-    ("fp.incident.nc", QUALITY_EXCHANGE, "quality.nonconformance.#"),
+    ("sf.intelligence.machine", MACHINE_EXCHANGE, "machine.#"),
+    ("sf.intelligence.quality", QUALITY_EXCHANGE, "quality.#"),
+    ("sf.incident.downtime", MACHINE_EXCHANGE, "machine.downtime.#"),
+    ("sf.incident.nc", QUALITY_EXCHANGE, "quality.nonconformance.#"),
 ]
 
 # Retry delays in milliseconds per attempt index (1-indexed)
@@ -30,7 +30,7 @@ RETRY_DELAYS_MS = {1: 5_000, 2: 30_000, 3: 120_000}
 
 
 async def declare_topology(channel: aio_pika.abc.AbstractChannel) -> None:
-    """Declare all exchanges, queues, and bindings for FactoryPulse."""
+    """Declare all exchanges, queues, and bindings for ShopFloor."""
     # ── Exchanges ──────────────────────────────────────────────────────────────
     machine_ex = await channel.declare_exchange(
         MACHINE_EXCHANGE, aio_pika.ExchangeType.TOPIC, durable=True

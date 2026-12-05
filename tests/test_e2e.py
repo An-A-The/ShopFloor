@@ -1,8 +1,8 @@
-"""End-to-end integration test for FactoryPulse event flow.
+"""End-to-end integration test for ShopFloor event flow.
 
 Flow under test:
   S1 business op  → outbox_events (PENDING)
-  S1 relay        → publishes to fp.machine.events (RabbitMQ)
+  S1 relay        → publishes to sf.machine.events (RabbitMQ)
   S3 consumer     → processes machine.downtime.started → machine_downtime_records
   S4 consumer     → processes machine.downtime.started → incidents
   S3 API          → GET /analytics/machines/{id}/status returns FAULT

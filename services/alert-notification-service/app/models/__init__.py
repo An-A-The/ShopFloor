@@ -1,0 +1,1 @@
+from app.models.alert import AlertRule, AlertNotification  # noqa: F401

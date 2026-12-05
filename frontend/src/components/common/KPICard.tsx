@@ -6,7 +6,6 @@ interface KPICardProps {
   value: string | number
   unit?: string
   sub?: string
-  trend?: 'up' | 'down' | 'neutral'
   color?: 'default' | 'green' | 'yellow' | 'red' | 'blue'
   icon?: ReactNode
   size?: 'sm' | 'md' | 'lg'
@@ -21,15 +20,14 @@ export default function KPICard({ label, value, unit, sub, color = 'default', ic
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
     >
-      {icon && <div className={styles.icon}>{icon}</div>}
-      <div className={styles.body}>
-        <span className={styles.label}>{label}</span>
-        <div className={styles.valueRow}>
-          <span className={styles.value}>{value}</span>
-          {unit && <span className={styles.unit}>{unit}</span>}
-        </div>
-        {sub && <span className={styles.sub}>{sub}</span>}
+      <div className={styles.top}>
+        <span className={styles.value}>
+          {value}{unit && <span className={styles.unit}> {unit}</span>}
+        </span>
+        {icon && <span className={styles.icon}>{icon}</span>}
       </div>
+      <span className={styles.label}>{label}</span>
+      {sub && <span className={styles.sub}>{sub}</span>}
     </div>
   )
 }
