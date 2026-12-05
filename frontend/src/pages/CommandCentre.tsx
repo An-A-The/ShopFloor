@@ -30,7 +30,8 @@ export default function CommandCentre() {
   const feedRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const es = new EventSource('/api/production/machine-events/stream')
+    const token = sessionStorage.getItem('fp_token') ?? ''
+    const es = new EventSource(`/api/production/machine-events/stream?access_token=${encodeURIComponent(token)}`)
     esRef.current = es
 
     es.onopen = () => setConnected(true)

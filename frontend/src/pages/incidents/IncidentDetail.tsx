@@ -7,6 +7,7 @@ import ErrorMessage from '../../components/common/ErrorMessage'
 import StatusBadge from '../../components/common/StatusBadge'
 import Modal from '../../components/common/Modal'
 import { useApi } from '../../hooks/useApi'
+import { useAuth } from '../../context/AuthContext'
 import { incidentsApi } from '../../api/incidents'
 import type { Incident, CorrectiveAction, AuditHistoryEntry, IncidentStatus } from '../../types'
 import styles from './IncidentDetail.module.css'
@@ -20,6 +21,8 @@ const VALID_TRANSITIONS: Record<IncidentStatus, IncidentStatus | null> = {
 
 export default function IncidentDetail() {
   const { incidentId } = useParams<{ incidentId: string }>()
+  const { hasScope } = useAuth()
+  const canWrite = hasScope('incidents:write')
 
   const { data: incident, loading, error, refetch } = useApi<Incident>(
     () => incidentsApi.get(incidentId!), [incidentId]
@@ -99,7 +102,7 @@ export default function IncidentDetail() {
     { key: 'status', header: 'Status', render: (ca: CorrectiveAction) => <StatusBadge value={ca.status} variant="ca" /> },
     { key: 'assigned_to', header: 'Assigned', render: (ca: CorrectiveAction) => <span>{ca.assigned_to ?? '—'}</span> },
     { key: 'due_date', header: 'Due', render: (ca: CorrectiveAction) => <span>{ca.due_date ? new Date(ca.due_date).toLocaleDateString() : '—'}</span> },
-    { key: 'actions', header: '', render: (ca: CorrectiveAction) => ca.status === 'OPEN' ? (
+    { key: 'actions', header: '', render: (ca: CorrectiveAction) => ca.status === 'OPEN' && canWrite ? (
       <button className="sf-btn" style={{ fontSize: 12, padding: '3px 10px' }}
         onClick={e => { e.stopPropagation(); handleCompleteCA(ca.id) }}>
         Complete
@@ -125,8 +128,8 @@ export default function IncidentDetail() {
         ]}
         actions={
           <div style={{ display: 'flex', gap: 8 }}>
-            <button className="sf-btn" onClick={() => setAssigning(true)}>Assign</button>
-            {nextStatus && (
+            {canWrite && <button className="sf-btn" onClick={() => setAssigning(true)}>Assign</button>}
+            {canWrite && nextStatus && (
               <button className="sf-btn fp-btn-primary" onClick={() => setTransitioning(true)}>
                 → {nextStatus}
               </button>
@@ -163,9 +166,11 @@ export default function IncidentDetail() {
       <div className="sf-card" style={{ padding: 0, marginBottom: 16 }}>
         <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--sf-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span style={{ fontWeight: 600, fontSize: 13 }}>Corrective Actions</span>
-          <button className="sf-btn fp-btn-primary" style={{ fontSize: 12, padding: '4px 12px' }} onClick={() => setAddingCA(true)}>
-            + Add
-          </button>
+          {canWrite && (
+            <button className="sf-btn fp-btn-primary" style={{ fontSize: 12, padding: '4px 12px' }} onClick={() => setAddingCA(true)}>
+              + Add
+            </button>
+          )}
         </div>
         <DataTable
           columns={caColumns}

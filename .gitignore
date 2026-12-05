@@ -39,3 +39,12 @@ htmlcov/
 
 # Kubernetes secrets (never commit real secrets)
 k8s/secret.yaml
+
+# Claude Code session files
+.claude/
+
+# Local utility scripts
+generate_report.py
+
+# Word temporary lock files
+~$*.docx

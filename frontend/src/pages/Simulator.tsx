@@ -5,6 +5,7 @@ import { IconHandover, IconShield, IconWarning } from '../components/common/Icon
 import { productionApi } from '../api/production'
 import { qualityApi } from '../api/quality'
 import { useApi } from '../hooks/useApi'
+import { useAuth } from '../context/AuthContext'
 import type { ProductionLine, Machine, MachineState, InspectionBatch } from '../types'
 import styles from './Simulator.module.css'
 
@@ -19,6 +20,9 @@ interface EventLog {
 const MACHINE_STATES: MachineState[] = ['RUNNING', 'IDLE', 'STOPPED', 'FAULT']
 
 export default function Simulator() {
+  const { hasScope } = useAuth()
+  const canWriteProd = hasScope('production:write')
+  const canWriteQuality = hasScope('quality:write')
   const { data: lines } = useApi<ProductionLine[]>(() => productionApi.listLines(), [])
   const [selectedLine, setSelectedLine] = useState('')
   const { data: machines } = useApi<Machine[]>(
@@ -222,7 +226,7 @@ export default function Simulator() {
                   ))}
                 </div>
               </div>
-              <button className="sf-btn fp-btn-primary" onClick={sendMachineStateChange} disabled={!selectedMachine || sending}>
+              <button className="sf-btn fp-btn-primary" onClick={sendMachineStateChange} disabled={!selectedMachine || sending || !canWriteProd} title={!canWriteProd ? 'Requires operator or admin role' : undefined}>
                 Send State Change → {state}
               </button>
 
@@ -237,10 +241,10 @@ export default function Simulator() {
                   <option>PLANNED</option>
                 </select>
                 <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="sf-btn fp-btn-primary" style={{ flex: 1 }} onClick={sendDowntimeStarted} disabled={!selectedMachine || sending}>
+                  <button className="sf-btn fp-btn-primary" style={{ flex: 1 }} onClick={sendDowntimeStarted} disabled={!selectedMachine || sending || !canWriteProd} title={!canWriteProd ? 'Requires operator or admin role' : undefined}>
                     Downtime Started
                   </button>
-                  <button className="sf-btn" style={{ flex: 1 }} onClick={sendDowntimeEnded} disabled={!selectedMachine || sending}>
+                  <button className="sf-btn" style={{ flex: 1 }} onClick={sendDowntimeEnded} disabled={!selectedMachine || sending || !canWriteProd} title={!canWriteProd ? 'Requires operator or admin role' : undefined}>
                     Downtime Ended
                   </button>
                 </div>
@@ -268,7 +272,7 @@ export default function Simulator() {
                   <input className="sf-input" style={{ display: 'block', marginTop: 2 }} type="number" value={conformingQty} onChange={e => setConformingQty(e.target.value)} />
                 </label>
               </div>
-              <button className="sf-btn fp-btn-primary" onClick={submitInspectionResult} disabled={!batchId || sending}>
+              <button className="sf-btn fp-btn-primary" onClick={submitInspectionResult} disabled={!batchId || sending || !canWriteQuality} title={!canWriteQuality ? 'Requires operator or admin role' : undefined}>
                 Submit Inspection Result
               </button>
 
@@ -287,7 +291,7 @@ export default function Simulator() {
                     {['OBSERVATION', 'MINOR', 'MAJOR', 'CRITICAL'].map(s => <option key={s}>{s}</option>)}
                   </select>
                 </label>
-                <button className="sf-btn fp-btn-primary" onClick={raiseNonconformance} disabled={!batchId || sending}>
+                <button className="sf-btn fp-btn-primary" onClick={raiseNonconformance} disabled={!batchId || sending || !canWriteQuality} title={!canWriteQuality ? 'Requires operator or admin role' : undefined}>
                   Raise Nonconformance
                 </button>
               </div>

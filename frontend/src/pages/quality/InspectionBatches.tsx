@@ -7,11 +7,14 @@ import ErrorMessage from '../../components/common/ErrorMessage'
 import Modal from '../../components/common/Modal'
 import StatusBadge from '../../components/common/StatusBadge'
 import { useApi } from '../../hooks/useApi'
+import { useAuth } from '../../context/AuthContext'
 import { qualityApi } from '../../api/quality'
 import type { InspectionBatch } from '../../types'
 
 export default function InspectionBatches() {
   const navigate = useNavigate()
+  const { hasScope } = useAuth()
+  const canWrite = hasScope('quality:write')
   const { data: batches, loading, error, refetch } = useApi<InspectionBatch[]>(
     () => qualityApi.listBatches(), []
   )
@@ -55,9 +58,11 @@ export default function InspectionBatches() {
         title="Inspection Batches"
         breadcrumbs={[{ label: 'Quality' }]}
         actions={
-          <button className="sf-btn fp-btn-primary" onClick={() => setCreating(true)}>
-            + New Batch
-          </button>
+          canWrite ? (
+            <button className="sf-btn fp-btn-primary" onClick={() => setCreating(true)}>
+              + New Batch
+            </button>
+          ) : undefined
         }
       />
 

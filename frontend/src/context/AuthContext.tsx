@@ -9,6 +9,7 @@ interface AuthContextValue {
   isAuthenticated: boolean
   loginWithToken: (token: string) => void
   logout: () => void
+  hasScope: (scope: string) => boolean
 }
 
 const AuthContext = createContext<AuthContextValue>({
@@ -17,6 +18,7 @@ const AuthContext = createContext<AuthContextValue>({
   isAuthenticated: false,
   loginWithToken: () => {},
   logout: () => {},
+  hasScope: () => false,
 })
 
 function parseToken(token: string): User | null {
@@ -64,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, isAuthenticated: !!user, loginWithToken, logout }}>
+    <AuthContext.Provider value={{ user, token, isAuthenticated: !!user, loginWithToken, logout, hasScope: (s) => user?.scopes.includes(s) ?? false }}>
       {children}
     </AuthContext.Provider>
   )

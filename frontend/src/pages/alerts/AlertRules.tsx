@@ -3,6 +3,7 @@ import PageHeader from '../../components/common/PageHeader'
 import LoadingSpinner from '../../components/common/LoadingSpinner'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import Modal from '../../components/common/Modal'
+import { useAuth } from '../../context/AuthContext'
 import { alertsApi, type AlertRule, type AlertNotification } from '../../api/alerts'
 import styles from './AlertRules.module.css'
 
@@ -56,6 +57,8 @@ const EMPTY_FORM: FormState = {
 type Tab = 'rules' | 'history'
 
 export default function AlertRules() {
+  const { hasScope } = useAuth()
+  const canManage = hasScope('alerts:manage')
   const [tab, setTab] = useState<Tab>('rules')
   const [rules, setRules] = useState<AlertRule[]>([])
   const [notifications, setNotifications] = useState<AlertNotification[]>([])
@@ -135,9 +138,11 @@ export default function AlertRules() {
         title="Alert Rules"
         subtitle="Configure event-driven webhook alerts via S5"
         actions={
-          <button className="sf-btn sf-btn-primary" onClick={() => setShowCreate(true)}>
-            + New Rule
-          </button>
+          canManage ? (
+            <button className="sf-btn sf-btn-primary" onClick={() => setShowCreate(true)}>
+              + New Rule
+            </button>
+          ) : undefined
         }
       />
 
@@ -199,7 +204,8 @@ export default function AlertRules() {
                         <input
                           type="checkbox"
                           checked={rule.is_active}
-                          onChange={() => toggleActive(rule)}
+                          onChange={() => canManage && toggleActive(rule)}
+                          disabled={!canManage}
                         />
                         <span className={styles.toggleLabel}>
                           {rule.is_active ? 'Active' : 'Inactive'}
@@ -207,10 +213,12 @@ export default function AlertRules() {
                       </label>
                     </td>
                     <td>
-                      <button className={`sf-btn sf-btn-ghost ${styles.deleteBtn}`}
-                        onClick={() => deleteRule(rule.id)}>
-                        Delete
-                      </button>
+                      {canManage && (
+                        <button className={`sf-btn sf-btn-ghost ${styles.deleteBtn}`}
+                          onClick={() => deleteRule(rule.id)}>
+                          Delete
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

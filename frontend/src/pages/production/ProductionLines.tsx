@@ -6,11 +6,14 @@ import LoadingSpinner from '../../components/common/LoadingSpinner'
 import ErrorMessage from '../../components/common/ErrorMessage'
 import Modal from '../../components/common/Modal'
 import { useApi } from '../../hooks/useApi'
+import { useAuth } from '../../context/AuthContext'
 import { productionApi } from '../../api/production'
 import type { ProductionLine } from '../../types'
 
 export default function ProductionLines() {
   const navigate = useNavigate()
+  const { hasScope } = useAuth()
+  const canWrite = hasScope('production:write')
   const { data: lines, loading, error, refetch } = useApi<ProductionLine[]>(
     () => productionApi.listLines(), []
   )
@@ -53,9 +56,11 @@ export default function ProductionLines() {
         title="Production Lines"
         breadcrumbs={[{ label: 'Production' }]}
         actions={
-          <button className="sf-btn fp-btn-primary" onClick={() => setCreating(true)}>
-            + New Line
-          </button>
+          canWrite ? (
+            <button className="sf-btn fp-btn-primary" onClick={() => setCreating(true)}>
+              + New Line
+            </button>
+          ) : undefined
         }
       />
 
